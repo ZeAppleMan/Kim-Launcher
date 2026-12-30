@@ -14,13 +14,19 @@ public enum BackgroundKind { None, Image, Gif, Video }
 /// <summary>Background berupa foto, GIF, atau video tanpa suara yang berulang. Kosong kalau file-nya tidak bisa dibuka.</summary>
 public sealed class BackgroundView : Grid
 {
+    public const string Everything = "all", Photos = "photo", Moving = "video";
+    public static readonly string[] Preferences = [Everything, Photos, Moving];
+
     private const string Images = "*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tif;*.tiff";
     private const string Videos = "*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.wmv;*.avi";
     public static string FileFilter =>
         $"{L.T("Foto, GIF, dan video")}|{Images};*.gif;{Videos}|{L.T("Foto")}|{Images}|GIF|*.gif|Video|{Videos}";
 
+    public static string PhotoFilter => $"{L.T("Foto")}|{Images}";
+    public static string MovingFilter => $"{L.T("Video atau GIF")}|{Videos};*.gif";
+
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(nameof(Source), typeof(string),
-        typeof(BackgroundView), new PropertyMetadata(null, (view, _) => ((BackgroundView)view).Open()));
+        typeof(BackgroundView), new PropertyMetadata(null, (view, _) => ((BackgroundView)view).Restart()));
 
     private static readonly Brush Surface = CreateSurface(); // sama dengan Surface di Dark.xaml
     private static readonly Brush FadeOut = CreateFadeOut();
@@ -28,7 +34,9 @@ public sealed class BackgroundView : Grid
     private readonly DispatcherTimer _gifTimer = new(DispatcherPriority.Background);
     private GifAnimation? _gif;
     private MediaElement? _video;
-    private bool _paused;
+    private bool _paused, _videoPlayed;
+    private List<string> _files = [];
+    private string _preference = Everything;
 
     public BackgroundView()
     {
@@ -65,19 +73,46 @@ public sealed class BackgroundView : Grid
     /// <summary>Selama game jalan, animasi hanya diputar kalau user sedang memakai launcher.</summary>
     public static bool ShouldPause(bool minimized, bool active, bool gameRunning) => minimized || (gameRunning && !active);
 
-    public static BackgroundKind KindOf(string? path)
+    public static BackgroundKind KindOf(string? path) => File.Exists(path) ? KindByName(path) : BackgroundKind.None;
+
+    public static BackgroundKind KindByName(string path)
     {
-        if (!File.Exists(path)) return BackgroundKind.None;
         var pattern = "*" + Path.GetExtension(path).ToLowerInvariant();
         if (pattern == "*.gif") return BackgroundKind.Gif;
         if (Images.Split(';').Contains(pattern)) return BackgroundKind.Image;
         return Videos.Split(';').Contains(pattern) ? BackgroundKind.Video : BackgroundKind.None;
     }
 
-    private void Open()
+    /// <summary>Foto saja, video dan GIF saja, atau semuanya. Kalau game tidak punya jenis itu, yang ada tetap tampil.</summary>
+    public string Preference { get => _preference; set { _preference = value; Restart(); } }
+
+    /// <summary>File yang sedang tampil.</summary>
+    public string? Showing { get; private set; }
+
+    /// <summary>Ada file lain yang menunggu giliran. Video ditunggu selesai dulu.</summary>
+    public bool CanTurn => !Paused && (_video is null || _videoPlayed) && Next() is { } next && next != Showing;
+
+    public void Turn() => Open(Next());
+
+    private string? Next()
+    {
+        var usable = _files.Where(f => KindOf(f) != BackgroundKind.None).ToList();
+        var wanted = usable.Where(f => _preference == Everything || (KindOf(f) == BackgroundKind.Image) == (_preference == Photos)).ToList();
+        if (wanted.Count == 0) wanted = usable;
+        return wanted.Count == 0 ? null : wanted[(wanted.IndexOf(Showing ?? "") + 1) % wanted.Count];
+    }
+
+    private void Restart()
+    {
+        Showing = null;
+        _files = [.. (Source ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries)];
+        Turn();
+    }
+
+    private void Open(string? path)
     {
         Clear();
-        var path = Source;
+        Showing = path;
         try
         {
             switch (KindOf(path))
@@ -99,6 +134,7 @@ public sealed class BackgroundView : Grid
         _gif = null;
         _video?.Close();
         _video = null;
+        _videoPlayed = false;
         Children.Clear();
     }
 
@@ -131,7 +167,7 @@ public sealed class BackgroundView : Grid
             Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
             Source = new Uri(path),
         };
-        video.MediaEnded += (_, _) => { video.Position = TimeSpan.Zero; if (!Paused) video.Play(); };
+        video.MediaEnded += (_, _) => { _videoPlayed = true; video.Position = TimeSpan.Zero; if (!Paused) video.Play(); };
         video.MediaOpened += (_, _) => { if (!video.HasVideo && video == _video) Fail(path); };
         video.MediaFailed += (_, _) => { if (video == _video) Fail(path); };
         Children.Add(video);
@@ -142,6 +178,8 @@ public sealed class BackgroundView : Grid
     private void Fail(string path)
     {
         Clear();
+        _files.Remove(path); // jangan dicoba lagi tiap putaran
+        Showing = null;
         Failed?.Invoke(path);
     }
 
@@ -159,12 +197,19 @@ public sealed class BackgroundView : Grid
         return brush;
     }
 
-    private static BitmapImage LoadImage(string path)
+    /// <summary>null kalau file hilang atau tidak bisa dibuka.</summary>
+    public static ImageSource? Thumbnail(string path)
+    {
+        try { return LoadImage(path, 240); }
+        catch (Exception e) when (IsBadFile(e)) { return null; }
+    }
+
+    private static BitmapImage LoadImage(string path, int width = 1920)
     {
         var image = new BitmapImage();
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad; // jangan mengunci file milik user
-        image.DecodePixelWidth = 1920;
+        image.DecodePixelWidth = width;
         image.UriSource = new Uri(path);
         image.EndInit();
         image.Freeze();

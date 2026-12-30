@@ -32,11 +32,11 @@ Registry (HKCU):
 
 **R4 Status.** `Siap`, `Sedang jalan`, `Belum ketemu`. Play hanya aktif saat `Siap`.
 
-**R5 Launcher resmi.** Tombol "Buka launcher resmi" untuk update game.
+**R5 Launcher resmi.** Tombol "Buka launcher resmi" untuk update game. Saat dibuka, app membaca versi terbaru Genshin dan Endfield dari server resminya. Versi terpasang dibaca dari `config.ini` (Genshin) dan `Endfield_Data\globalgamemanagers` (Endfield). Selama ada update, tombol Play menjadi Update dan membuka launcher resmi. App tidak mengunduh atau mengubah file game.
 
 **R6 Waktu main.** Total per game dan kapan terakhir dimainkan. Dihitung selama app terbuka; waktu PC sleep tidak dihitung. Saat dibuka, app membaca (tanpa mengubah) total dari Steam dan UserAssist Windows, lalu memakai angka terbesar. Waktu main tidak bisa diedit dari app.
 
-**R7 Pengaturan.** Ubah path, folder root, argumen, mode buka, logo, dan background (foto, GIF, atau video tanpa suara). Animasi berhenti saat jendela diminimalkan, atau saat game jalan dan jendela launcher tidak aktif. Tersimpan setelah app ditutup.
+**R7 Pengaturan.** Ubah path, folder root, argumen, mode buka, logo, dan background (foto, GIF, atau video tanpa suara). Tiap game bisa punya 5 foto dan 1 video atau GIF, yang tampil bergantian tiap 10 detik; user memilih foto, video, atau keduanya. Animasi berhenti saat jendela diminimalkan, atau saat game jalan dan jendela launcher tidak aktif. Tersimpan setelah app ditutup.
 
 **R8 Pindah folder.**
 - User memilih folder induk tujuan; nama folder game dipertahankan.
@@ -48,13 +48,17 @@ Registry (HKCU):
 - Cadangan hanya dihapus saat user menekan "Hapus salinan lama". Sebelum itu ada "Kembalikan".
 - Proses yang terputus bisa dilanjutkan atau dibatalkan saat app dibuka lagi.
 
-**R9 Privasi.** App tidak membaca atau menyimpan password, token, atau sesi. Tidak ada akses internet.
+**R9 Privasi.** App tidak membaca atau menyimpan password, token, atau sesi. Akses internet hanya untuk membaca versi terbaru (R5) dan berita (R13), tanpa mengirim data user.
 
 **R10 Tampilan.** Tema gelap, sidebar daftar game, area utama dengan background, dan tombol Play besar. Teks bahasa Indonesia dan English, bisa diganti tanpa restart dan tersimpan. Title bar dibuat sendiri supaya background penuh sampai atas; tindakan game ada di menu ⋯ di sebelah Play. Artwork publisher tidak masuk repo; kalau user belum memilih background, app memakai gambar yang sudah disimpan Steam atau launcher Silver Palace di PC.
 
 **R12 Game Steam.** Exe di folder `steamapps` milik game yang terpasang dibuka dengan `steam.exe -applaunch <appid>`, supaya waktu main tercatat di Steam. Selain itu exe dibuka langsung.
 
-**R11 Klik Play otomatis.** Opsional per game, bawaannya mati, hanya untuk mode launcher resmi. App mencari tombol `Start Game`/`Play` lewat UI Automation dan mengekliknya sekali; kalau tidak ketemu dalam 60 detik, user diberi tahu. Tidak memakai OCR, posisi layar, atau argumen `Key` milik launcher. Manifest tetap `asInvoker`; user menjalankan app sebagai admin hanya kalau mau memakai fitur ini, karena `games.json` bisa diubah program tanpa admin. Setelah klik, app menunggu game jalan dan memberi tahu user kalau tidak; klik tidak diulang.
+**R13 Berita.** Banner dengan satu judul yang ikut berganti, atau maksimal empat judul kalau tidak ada banner, untuk game terpilih, diambil sekali per game selama app terbuka dari server HoYoPlay, GRYPHLINK, atau Steam News. Banner berganti sendiri kecuali sedang disentuh, saat jendela diminimalkan, atau saat game jalan di depan. Hanya tautan https yang dibuka, lewat browser. Judul banner diambil dari berita dengan tautan yang sama, lalu judul video YouTube, lalu nama situs tujuannya. Kalau gagal, bagian ini disembunyikan.
+
+**R11 Klik Play otomatis.** Opsional per game, bawaannya mati, hanya untuk mode launcher resmi dan hanya kalau app jalan sebagai admin. App mencari tombol `Start Game`/`Play` lewat UI Automation dan mengekliknya sekali; kalau tidak ketemu dalam 60 detik, user diberi tahu. Saat ada update, tidak ada yang diklik. Tidak memakai OCR, posisi layar, atau argumen `Key` milik launcher. Manifest tetap `asInvoker`. Aturan Endfield dan Silver Palace melarang input tiruan; README menyebut risikonya.
+
+**R14 Skin.** Klasik (bawaan) atau Genshin, diganti langsung dari kanan atas dan diingat di `skin.txt`. Skin menimpa nilai di `Themes/Dark.xaml`; fungsinya sama di semua skin.
 
 ## Risiko
 - **Buka langsung belum terbukti** untuk ketiga game. Endfield atau Silver Palace mungkin butuh argumen dari launcher resminya. Dites di Task 3, sebelum UI dibuat. Kalau ditolak, default game itu jadi launcher resmi.

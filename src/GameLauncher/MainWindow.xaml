@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="clr-namespace:GameLauncher.Views"
         Title="Kim Launcher" Width="1180" Height="720" MinWidth="960" MinHeight="600"
-        WindowStartupLocation="CenterScreen" Background="{StaticResource Surface}" Foreground="{StaticResource Text}"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Surface}" Foreground="{DynamicResource Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display">
     <!-- Title bar Windows diganti supaya gambar game penuh sampai atas. 48 piksel teratas tetap bisa digeser. -->
     <WindowChrome.WindowChrome>
@@ -15,7 +15,182 @@
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
-        <DockPanel Background="{StaticResource Panel}">
+        <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Foreground="{DynamicResource TextMuted}"
+                   Text="{v:T 'Belum ada game. Klik Tambah game untuk memilih file .exe.'}"
+                   Visibility="{Binding SelectedGame, Converter={StaticResource Presence}, ConverterParameter=kosong}" />
+
+        <Grid Grid.Column="{DynamicResource ContentColumn}" Grid.ColumnSpan="2" ClipToBounds="True" Visibility="{Binding SelectedGame, Converter={StaticResource Presence}}">
+            <Grid x:Name="Backdrop">
+                <Rectangle Fill="{Binding SelectedGame.Entry.Id, Converter={StaticResource HeroBrush}}" />
+                <v:BackgroundView x:Name="Hero" Source="{Binding SelectedGame.BackgroundPath}" />
+                <!-- Gambar game sebelumnya, yang melebur ke gambar baru saat game diganti. -->
+                <Image x:Name="PreviousBackdrop" Stretch="Fill" Opacity="0" />
+            </Grid>
+            <Rectangle IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#99101319" Offset="0" />
+                        <GradientStop Color="#00101319" Offset="0.16" />
+                        <GradientStop Color="#00101319" Offset="0.4" />
+                        <GradientStop Color="#D9101319" Offset="0.76" />
+                        <GradientStop Color="#FF101319" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+
+            <Grid x:Name="GameDetails" Margin="{DynamicResource DetailsMargin}">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="GameSlide" />
+                </Grid.RenderTransform>
+                <Border Background="{DynamicResource Glass}" CornerRadius="12" Padding="16,8" VerticalAlignment="Top"
+                        Visibility="{Binding HasActiveMove, Converter={StaticResource Presence}}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="{v:T 'Lihat'}" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Click="OpenMove" />
+                        <TextBlock Text="{Binding ActiveMove.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Border>
+
+                <Grid VerticalAlignment="Bottom">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="{DynamicResource ActionsWidth}" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Bottom" Margin="0,0,32,0">
+                        <Border Background="{DynamicResource Glass}" CornerRadius="14" Padding="12,5" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <Ellipse.Style>
+                                        <Style TargetType="Ellipse">
+                                            <Setter Property="Fill" Value="{DynamicResource Good}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding SelectedGame.State}" Value="Running">
+                                                    <Setter Property="Fill" Value="{DynamicResource Accent}" />
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding SelectedGame.State}" Value="NotFound">
+                                                    <Setter Property="Fill" Value="{DynamicResource Bad}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Ellipse.Style>
+                                </Ellipse>
+                                <TextBlock Text="{Binding SelectedGame.StatusText}" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="{Binding SelectedGame.Name}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="{DynamicResource TitleSize}" FontWeight="Bold"
+                                   TextWrapping="Wrap" MaxHeight="132" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="{DynamicResource GenshinOnly}">
+                            <Rectangle Width="8" Height="8" Fill="{DynamicResource Accent}" RenderTransformOrigin="0.5,0.5" Margin="2,0,8,0">
+                                <Rectangle.RenderTransform>
+                                    <RotateTransform Angle="45" />
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                            <Rectangle Width="300" Height="1" VerticalAlignment="Center">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#FFFFD84D" Offset="0" />
+                                        <GradientStop Color="#00FFD84D" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                            </Rectangle>
+                        </StackPanel>
+                        <!-- Skin Genshin menukar isi kedua Decorator ini. -->
+                        <Decorator x:Name="LeftSlot">
+                            <WrapPanel x:Name="Stats" Margin="{DynamicResource StatsMargin}">
+                                <StackPanel Margin="0,12,40,0" Background="Transparent" ToolTip="{v:T 'Angka terbesar dari catatan Kim Launcher, Steam, dan Windows.'}">
+                                    <TextBlock Text="{v:T 'Waktu main'}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                    <TextBlock Text="{Binding SelectedGame.PlaytimeText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Margin="0,12,40,0">
+                                    <TextBlock Text="{v:T 'Terakhir dimainkan'}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                    <TextBlock Text="{Binding SelectedGame.LastPlayedText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                                <StackPanel Margin="0,12,0,0" Visibility="{Binding SelectedGame.VersionText, Converter={StaticResource Presence}}">
+                                    <TextBlock Text="{v:T 'Versi'}" FontSize="12" Foreground="{DynamicResource TextMuted}" />
+                                    <TextBlock Text="{Binding SelectedGame.VersionText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </WrapPanel>
+                        </Decorator>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
+                        <Decorator x:Name="RightSlot">
+                            <Border x:Name="NewsCard" Background="{DynamicResource Glass}" CornerRadius="12" Padding="6" Margin="{DynamicResource NewsMargin}" Width="{DynamicResource NewsWidth}" HorizontalAlignment="Left"
+                                    Visibility="{Binding SelectedGame.News, Converter={StaticResource Presence}}">
+                                <StackPanel>
+                                    <Grid Visibility="{Binding SelectedGame.News.BannerImage, Converter={StaticResource Presence}}">
+                                        <Button Padding="0" MinHeight="0" Style="{StaticResource QuietButton}" Click="OpenNews" Tag="{Binding SelectedGame.News.BannerUrl}"
+                                                Foreground="{DynamicResource Text}" ToolTip="{Binding SelectedGame.News.BannerTitle}" AutomationProperties.Name="{Binding SelectedGame.News.BannerTitle}">
+                                            <StackPanel>
+                                                <Image Source="{Binding SelectedGame.News.BannerImage}" RenderOptions.BitmapScalingMode="HighQuality" SizeChanged="RoundBanner" />
+                                                <TextBlock Text="{Binding SelectedGame.News.BannerTitle}" FontSize="13" TextTrimming="CharacterEllipsis" Height="20" Margin="6,8,6,4" />
+                                            </StackPanel>
+                                        </Button>
+                                        <Grid Margin="0,0,0,32" Visibility="{Binding SelectedGame.News.HasManyBanners, Converter={StaticResource Presence}}">
+                                            <Button HorizontalAlignment="Left" Width="28" Height="36" MinHeight="0" Padding="0" Margin="6,0" Style="{StaticResource GlassButton}"
+                                                    Content="&#xE76B;" FontFamily="{StaticResource Icons}" FontSize="12" Click="PreviousNews"
+                                                    AutomationProperties.Name="{v:T 'Berita sebelumnya'}" />
+                                            <Button HorizontalAlignment="Right" Width="28" Height="36" MinHeight="0" Padding="0" Margin="6,0" Style="{StaticResource GlassButton}"
+                                                    Content="&#xE76C;" FontFamily="{StaticResource Icons}" FontSize="12" Click="NextNews"
+                                                    AutomationProperties.Name="{v:T 'Berita berikutnya'}" />
+                                        </Grid>
+                                    </Grid>
+                                    <!-- Hanya untuk berita tanpa gambar, misalnya dari Steam. -->
+                                    <ItemsControl ItemsSource="{Binding SelectedGame.News.Items}" Focusable="False"
+                                                  Visibility="{Binding SelectedGame.News.BannerImage, Converter={StaticResource Presence}, ConverterParameter=kosong}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button MinHeight="30" Padding="6,0" HorizontalContentAlignment="Stretch" Style="{StaticResource QuietButton}" Foreground="{DynamicResource Text}"
+                                                        Click="OpenNews" Tag="{Binding Url}" ToolTip="{Binding Title}" AutomationProperties.Name="{Binding Title}">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding DateText}" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="10,0,0,0" />
+                                                        <TextBlock Text="{Binding Title}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </Decorator>
+                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding Message, Converter={StaticResource Presence}}" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Width="60" Height="60" Padding="0" Margin="8,0,0,0" Style="{StaticResource GlassButton}"
+                                    Content="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="20" Click="OpenMenu"
+                                    ToolTip="{v:T 'Menu game'}" AutomationProperties.Name="{v:T 'Menu game'}">
+                                <Button.ContextMenu>
+                                    <ContextMenu x:Name="GameMenu">
+                                        <MenuItem Header="{v:T 'Ganti background'}" Icon="&#xE8B9;" Click="ChangeBackground" />
+                                        <MenuItem Header="{v:T 'Ganti logo'}" Icon="&#xE771;" Click="ChangeIcon" />
+                                        <MenuItem Header="{v:T 'Pindahkan folder game'}" Icon="&#xE8DE;" Click="OpenMove" IsEnabled="{Binding HasNoActiveMove}" />
+                                        <MenuItem Header="{v:T 'Atur game'}" Icon="&#xE713;" Click="OpenSettings" IsEnabled="{Binding CanEdit}" />
+                                        <MenuItem Header="{v:T 'Hapus dari daftar'}" Icon="&#xE74D;" Command="{Binding RemoveGameCommand}" Tag="bahaya" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button Height="60" Padding="8,0" HorizontalContentAlignment="Stretch" Style="{StaticResource PrimaryButton}" Command="{Binding PlayCommand}" AutomationProperties.Name="{Binding SelectedGame.PlayText}">
+                                <Grid>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Visibility="{DynamicResource ClassicOnly}">
+                                        <TextBlock Text="{Binding SelectedGame.PlayIcon}" FontFamily="{StaticResource Icons}" FontSize="18" VerticalAlignment="Center" Margin="0,2,12,0" />
+                                        <TextBlock Text="{Binding SelectedGame.PlayText}" FontSize="21" />
+                                    </StackPanel>
+                                    <Grid Visibility="{DynamicResource GenshinOnly}">
+                                        <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource OnAccent}" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding SelectedGame.PlayIcon}" FontFamily="{StaticResource Icons}" FontSize="16" Foreground="{DynamicResource Accent}"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBlock Text="{Binding SelectedGame.PlayText}" FontSize="22" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Grid>
+                            </Button>
+                        </DockPanel>
+                        <Button Content="{v:T 'Buka launcher resmi'}" Margin="0,8,0,0" Style="{StaticResource GlassButton}" Command="{Binding OpenLauncherCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Grid>
+        </Grid>
+
+        <DockPanel Background="{DynamicResource Panel}" Visibility="{DynamicResource ClassicOnly}">
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,18,12,8">
                 <Image Source="Assets/logo.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock Text="Kim Launcher" FontSize="17" FontWeight="SemiBold" Margin="12,0,0,0" VerticalAlignment="Center" />
@@ -36,10 +211,10 @@
                 <ListBox.ItemTemplate>
                     <DataTemplate>
                         <DockPanel>
-                            <Border Width="44" Height="44" CornerRadius="12" Background="{StaticResource RaisedHover}" Margin="4,0,12,0">
+                            <Border Width="44" Height="44" CornerRadius="12" Background="{DynamicResource RaisedHover}" Margin="4,0,12,0">
                                 <Grid>
                                     <TextBlock Text="{Binding Name, Converter={StaticResource Initial}}" FontSize="18" FontWeight="SemiBold"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}"
                                                Visibility="{Binding Source, ElementName=Icon, Converter={StaticResource Presence}, ConverterParameter=kosong}" />
                                     <Image x:Name="Icon" Source="{Binding IconSource, Converter={StaticResource GameIcon}}" RenderOptions.BitmapScalingMode="HighQuality">
                                         <Image.Clip>
@@ -50,7 +225,7 @@
                             </Border>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
-                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{StaticResource TextMuted}" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextMuted}" Margin="0,2,0,0" />
                             </StackPanel>
                         </DockPanel>
                     </DataTemplate>
@@ -58,105 +233,95 @@
             </ListBox>
         </DockPanel>
 
-        <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="18" Foreground="{StaticResource TextMuted}"
-                   Text="{v:T 'Belum ada game. Klik Tambah game untuk memilih file .exe.'}"
-                   Visibility="{Binding SelectedGame, Converter={StaticResource Presence}, ConverterParameter=kosong}" />
+        <TextBlock Text="Kim Launcher" FontSize="15" FontWeight="SemiBold" Margin="92,15,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+                   Grid.ColumnSpan="2" Visibility="{DynamicResource GenshinOnly}" />
 
-        <Grid Grid.Column="1" ClipToBounds="True" Visibility="{Binding SelectedGame, Converter={StaticResource Presence}}">
-            <Rectangle Fill="{Binding SelectedGame.Entry.Id, Converter={StaticResource HeroBrush}}" />
-            <v:BackgroundView x:Name="Hero" Source="{Binding SelectedGame.BackgroundPath}" />
-            <Rectangle IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#99101319" Offset="0" />
-                        <GradientStop Color="#00101319" Offset="0.16" />
-                        <GradientStop Color="#00101319" Offset="0.4" />
-                        <GradientStop Color="#D9101319" Offset="0.76" />
-                        <GradientStop Color="#FF101319" Offset="1" />
-                    </LinearGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-
-            <Grid Margin="40,60,40,36">
-                <Border Background="{StaticResource Glass}" CornerRadius="12" Padding="16,8" VerticalAlignment="Top"
-                        Visibility="{Binding HasActiveMove, Converter={StaticResource Presence}}">
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Content="{v:T 'Lihat'}" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Click="OpenMove" />
-                        <TextBlock Text="{Binding ActiveMove.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                    </DockPanel>
-                </Border>
-
-                <Grid VerticalAlignment="Bottom">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition />
-                        <ColumnDefinition Width="288" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Bottom" Margin="0,0,32,0">
-                        <Border Background="{StaticResource Glass}" CornerRadius="14" Padding="12,5" HorizontalAlignment="Left">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" VerticalAlignment="Center" Margin="0,0,8,0">
-                                    <Ellipse.Style>
-                                        <Style TargetType="Ellipse">
-                                            <Setter Property="Fill" Value="{StaticResource Good}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SelectedGame.State}" Value="Running">
-                                                    <Setter Property="Fill" Value="{StaticResource Accent}" />
-                                                </DataTrigger>
-                                                <DataTrigger Binding="{Binding SelectedGame.State}" Value="NotFound">
-                                                    <Setter Property="Fill" Value="{StaticResource Bad}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Ellipse.Style>
-                                </Ellipse>
-                                <TextBlock Text="{Binding SelectedGame.StatusText}" FontSize="13" FontWeight="SemiBold" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="{Binding SelectedGame.Name}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="48" FontWeight="Bold"
-                                   TextWrapping="Wrap" MaxHeight="132" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
-                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <StackPanel Margin="0,0,40,0" Background="Transparent" ToolTip="{v:T 'Angka terbesar dari catatan Kim Launcher, Steam, dan Windows.'}">
-                                <TextBlock Text="{v:T 'Waktu main'}" FontSize="12" Foreground="{StaticResource TextMuted}" />
-                                <TextBlock Text="{Binding SelectedGame.PlaytimeText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
-                            </StackPanel>
-                            <StackPanel>
-                                <TextBlock Text="{v:T 'Terakhir dimainkan'}" FontSize="12" Foreground="{StaticResource TextMuted}" />
-                                <TextBlock Text="{Binding SelectedGame.LastPlayedText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <StackPanel Grid.Column="1" VerticalAlignment="Bottom">
-                        <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,0,12" AutomationProperties.LiveSetting="Polite"
-                                   Visibility="{Binding Message, Converter={StaticResource Presence}}" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Width="60" Height="60" Padding="0" Margin="8,0,0,0" Style="{StaticResource GlassButton}"
-                                    Content="&#xE712;" FontFamily="{StaticResource Icons}" FontSize="20" Click="OpenMenu"
-                                    ToolTip="{v:T 'Menu game'}" AutomationProperties.Name="{v:T 'Menu game'}">
-                                <Button.ContextMenu>
-                                    <ContextMenu x:Name="GameMenu">
-                                        <MenuItem Header="{v:T 'Ganti background'}" Icon="&#xE8B9;" Click="ChangeBackground" />
-                                        <MenuItem Header="{v:T 'Ganti logo'}" Icon="&#xE771;" Click="ChangeIcon" />
-                                        <MenuItem Header="{v:T 'Pindahkan folder game'}" Icon="&#xE8DE;" Click="OpenMove" IsEnabled="{Binding HasNoActiveMove}" />
-                                        <MenuItem Header="{v:T 'Atur game'}" Icon="&#xE713;" Click="OpenSettings" IsEnabled="{Binding CanEdit}" />
-                                        <MenuItem Header="{v:T 'Hapus dari daftar'}" Icon="&#xE74D;" Command="{Binding RemoveGameCommand}" Tag="bahaya" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                            </Button>
-                            <Button Height="60" Style="{StaticResource PrimaryButton}" Command="{Binding PlayCommand}" AutomationProperties.Name="Play">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xF5B0;" FontFamily="{StaticResource Icons}" FontSize="18" VerticalAlignment="Center" Margin="0,2,12,0" />
-                                    <TextBlock Text="Play" FontSize="21" />
-                                </StackPanel>
-                            </Button>
-                        </DockPanel>
-                        <Button Content="{v:T 'Buka launcher resmi'}" Margin="0,8,0,0" Style="{StaticResource GlassButton}" Command="{Binding OpenLauncherCommand}" />
-                    </StackPanel>
-                </Grid>
-            </Grid>
-        </Grid>
+        <DockPanel Visibility="{DynamicResource GenshinOnly}" Width="76" HorizontalAlignment="Left" Background="#A6101319">
+            <Image DockPanel.Dock="Top" Source="Assets/logo.png" Width="36" Height="36" Margin="0,10,0,14" RenderOptions.BitmapScalingMode="HighQuality" />
+            <Button DockPanel.Dock="Bottom" Width="48" Height="48" Padding="0" Margin="0,8,0,16" Style="{StaticResource GlassButton}" Content="&#xE710;"
+                    FontFamily="{StaticResource Icons}" FontSize="16" Command="{Binding AddGameCommand}"
+                    ToolTip="{v:T 'Tambah game'}" AutomationProperties.Name="{v:T 'Tambah game'}" />
+            <ListBox ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}" AutomationProperties.Name="{v:T 'Daftar game'}">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                        <Setter Property="AutomationProperties.HelpText" Value="{Binding StatusText}" />
+                        <Setter Property="ToolTip" Value="{Binding Name}" />
+                        <Setter Property="ToolTipService.Placement" Value="Right" />
+                        <Setter Property="ToolTipService.InitialShowDelay" Value="200" />
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                        <Setter Property="Cursor" Value="Hand" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Ring" Width="56" Height="56" CornerRadius="16" BorderThickness="2" BorderBrush="Transparent" Background="Transparent"
+                                            Margin="0,0,0,6" HorizontalAlignment="Center">
+                                        <ContentPresenter />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Ring" Property="Background" Value="{DynamicResource GlassHover}" />
+                                        </Trigger>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Accent}" />
+                                        </Trigger>
+                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                            <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource Text}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Width="44" Height="44">
+                            <Border CornerRadius="11">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="{DynamicResource RaisedHover}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding State}" Value="NotFound">
+                                                <Setter Property="Opacity" Value="0.55" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <Grid>
+                                    <TextBlock Text="{Binding Name, Converter={StaticResource Initial}}" FontSize="18" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Visibility="{Binding Source, ElementName=Icon, Converter={StaticResource Presence}, ConverterParameter=kosong}" />
+                                    <Image x:Name="Icon" Source="{Binding IconSource, Converter={StaticResource GameIcon}}" RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Clip>
+                                            <RectangleGeometry Rect="0,0,44,44" RadiusX="11" RadiusY="11" />
+                                        </Image.Clip>
+                                    </Image>
+                                </Grid>
+                            </Border>
+                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Good}" Stroke="{DynamicResource Surface}" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                     Margin="0,0,-3,-3" Visibility="{Binding State, Converter={StaticResource In}, ConverterParameter=Running}" />
+                            <Ellipse Width="12" Height="12" Fill="{DynamicResource Accent}" Stroke="{DynamicResource Surface}" StrokeThickness="2" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                     Margin="0,-3,-3,0" Visibility="{Binding NeedsUpdate, Converter={StaticResource Presence}}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
 
         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <Button Style="{StaticResource WindowButton}" Content="&#xE714;" FontSize="15" Click="OpenMenu" IsTabStop="True"
+                    ToolTip="{v:T 'Foto atau video'}" AutomationProperties.Name="{v:T 'Foto atau video'}">
+                <Button.ContextMenu>
+                    <ContextMenu x:Name="BackgroundMenu" />
+                </Button.ContextMenu>
+            </Button>
+            <Button Style="{StaticResource WindowButton}" Content="&#xE790;" FontSize="15" Click="OpenMenu" IsTabStop="True"
+                    ToolTip="{v:T 'Skin'}" AutomationProperties.Name="{v:T 'Skin'}">
+                <Button.ContextMenu>
+                    <ContextMenu x:Name="SkinMenu" />
+                </Button.ContextMenu>
+            </Button>
             <Button x:Name="LanguageButton" Style="{StaticResource WindowButton}" Width="Auto" Click="OpenMenu" IsTabStop="True"
                     ToolTip="{v:T 'Bahasa'}" AutomationProperties.Name="{v:T 'Bahasa'}">
                 <Button.ContextMenu>

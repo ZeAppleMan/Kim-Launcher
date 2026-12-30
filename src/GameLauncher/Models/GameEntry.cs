@@ -20,6 +20,8 @@ public sealed class GameEntry
     public string? LauncherPath { get; set; }
     public string? LauncherArguments { get; set; }
     public string[] LauncherProcessNames { get; set; } = [];
+
+    /// <summary>Beberapa file dipisah |, karena tanda itu tidak bisa ada di nama file. Tampil bergantian.</summary>
     public string? BackgroundPath { get; set; }
 
     /// <summary>Logo pilihan user; null berarti memakai ikon dari exe.</summary>

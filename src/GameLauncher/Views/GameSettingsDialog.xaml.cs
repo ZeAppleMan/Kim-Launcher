@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using GameLauncher.Models;
 using Microsoft.Win32;
@@ -14,6 +15,7 @@ public partial class GameSettingsDialog : Window
         DarkTitleBar.Apply(this);
         Edited = game.Clone();
         DataContext = Edited;
+        ShowBanner();
         (Edited.Mode == LaunchMode.Direct ? Direct : Official).IsChecked = true;
     }
 
@@ -21,13 +23,44 @@ public partial class GameSettingsDialog : Window
 
     private void PickExe(object sender, RoutedEventArgs e) => PickFile("Program (*.exe)|*.exe", Edited.UseExe);
     private void PickLauncher(object sender, RoutedEventArgs e) => PickFile("Program (*.exe)|*.exe", path => Edited.LauncherPath = path);
-    private void PickBackground(object sender, RoutedEventArgs e) =>
-        PickFile(BackgroundView.FileFilter, path => Edited.BackgroundPath = path);
+    private void AddPhotos(object sender, RoutedEventArgs e) => PickFile(BackgroundView.PhotoFilter,
+        path => EditBanner((photos, video) => Banner.Join([.. photos, .. path.Split('|')], video)), many: true);
+
+    private void RemovePhoto(object sender, RoutedEventArgs e) =>
+        Change(() => EditBanner((photos, video) => Banner.Join(photos.Where(p => p != PathOf(sender)), video)));
+
+    private void MovePhoto(object sender, RoutedEventArgs e) => Change(() => EditBanner((photos, video) =>
+    {
+        var i = photos.IndexOf(PathOf(sender));
+        (photos[i - 1], photos[i]) = (photos[i], photos[i - 1]);
+        return Banner.Join(photos, video);
+    }));
+
+    private void PickVideo(object sender, RoutedEventArgs e) =>
+        PickFile(BackgroundView.MovingFilter, path => EditBanner((photos, _) => Banner.Join(photos, path)));
+
+    private void ClearVideo(object sender, RoutedEventArgs e) => Change(() => EditBanner((photos, _) => Banner.Join(photos, null)));
+
+    private static string PathOf(object button) => (string)((FrameworkElement)button).Tag;
+
+    private void EditBanner(Func<List<string>, string?, string?> edit)
+    {
+        var (photos, video) = Banner.Split(Edited.BackgroundPath);
+        (photos, video) = Banner.Split(edit(photos, video)); // batasnya berlaku juga untuk hasilnya
+        Edited.BackgroundPath = Banner.Join(photos, video);
+    }
+
+    private void ShowBanner()
+    {
+        var (photos, video) = Banner.Split(Edited.BackgroundPath);
+        Photos.ItemsSource = photos.Select((p, i) => new { Path = p, Name = Path.GetFileName(p), Thumbnail = BackgroundView.Thumbnail(p), CanMove = i > 0 }).ToList();
+        PhotoLabel.Text = T("Foto ({0} dari {1})", photos.Count, Banner.MaxPhotos);
+        AddPhotoButton.IsEnabled = photos.Count < Banner.MaxPhotos;
+        Video.Text = video ?? "";
+    }
 
     private void PickIcon(object sender, RoutedEventArgs e) => PickFile(GameIcons.FileFilter, path => Edited.IconPath = path);
     private void ClearIcon(object sender, RoutedEventArgs e) => Change(() => Edited.IconPath = null);
-
-    private void ClearBackground(object sender, RoutedEventArgs e) => Change(() => Edited.BackgroundPath = null);
 
     private void PickRoot(object sender, RoutedEventArgs e)
     {
@@ -35,10 +68,10 @@ public partial class GameSettingsDialog : Window
         if (dialog.ShowDialog(this) == true) Change(() => Edited.RootPath = dialog.FolderName);
     }
 
-    private void PickFile(string filter, Action<string> use)
+    private void PickFile(string filter, Action<string> use, bool many = false)
     {
-        var dialog = new OpenFileDialog { Filter = filter };
-        if (dialog.ShowDialog(this) == true) Change(() => use(dialog.FileName));
+        var dialog = new OpenFileDialog { Filter = filter, Multiselect = many };
+        if (dialog.ShowDialog(this) == true) Change(() => use(string.Join('|', dialog.FileNames)));
     }
 
     private void Change(Action edit)
@@ -46,6 +79,7 @@ public partial class GameSettingsDialog : Window
         edit();
         DataContext = null; // GameEntry data biasa, jadi tampilannya disegarkan manual
         DataContext = Edited;
+        ShowBanner();
     }
 
     private void Accept(object sender, RoutedEventArgs e)

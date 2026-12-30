@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using GameLauncher.Services;
+using GameLauncher.Views;
 using static GameLauncher.Services.L;
 
 namespace GameLauncher;
@@ -14,11 +15,15 @@ public partial class App : Application
         base.OnStartup(e);
         // Nama folder lama dipertahankan supaya daftar game dan waktu main tidak hilang.
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher");
-        var language = new LanguageStore(data);
+        var language = new ChoiceStore(data, "language", [.. Languages.Select(l => l.Code)]);
         Use(language.Load());
+        var skin = new ChoiceStore(data, "skin", Skin.Codes);
+        Skin.Use(skin.Load());
 
         // Dua app sekaligus bisa saling menimpa games.json dan catatan pemindahan.
-        _single = new Mutex(initiallyOwned: true, @"Local\GameLauncher.SingleInstance", out var first);
+        bool first;
+        try { _single = new Mutex(initiallyOwned: true, @"Local\GameLauncher.SingleInstance", out first); }
+        catch (UnauthorizedAccessException) { first = false; } // yang sudah terbuka jalan sebagai admin
         if (!first)
         {
             MessageBox.Show(T("Kim Launcher sudah terbuka."), "Kim Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -28,7 +33,8 @@ public partial class App : Application
 
         try
         {
-            new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc(), new GameMover(new MoveJournal(data)), language).Show();
+            new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc(), new GameMover(new MoveJournal(data)), language, skin,
+                new ChoiceStore(data, "background", BackgroundView.Preferences)).Show();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

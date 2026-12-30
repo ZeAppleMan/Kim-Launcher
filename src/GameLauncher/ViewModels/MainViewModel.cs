@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows.Media;
 using GameLauncher.Models;
 using GameLauncher.Services;
 using static GameLauncher.Services.L;
@@ -19,10 +20,10 @@ public sealed class MainViewModel : ViewModelBase
     private readonly Func<GameEntry, Task<AutoPlayResult>>? _autoPlay;
     private readonly Func<GameEntry, string?>? _findArt;
     private readonly Func<Func<GameEntry, PastPlay>>? _history;
-    private bool _autoPlaying;
     private readonly PlaytimeTracker _tracker = new();
     private GameViewModel? _selected;
     private string? _message;
+    private bool _autoPlaying;
     private DateTimeOffset _now, _launchBlockedUntil, _lastSave;
 
     public MainViewModel(GameStore store, GameDetector detector, GameRunner runner,
@@ -94,6 +95,25 @@ public sealed class MainViewModel : ViewModelBase
         Requery();
     }
 
+    /// <summary>Kalau server tidak menjawab, versi yang sudah diketahui tetap dipakai.</summary>
+    public Task CheckUpdatesAsync(Func<string, Task<string?>> latest) => Task.WhenAll(Games.ToList().Select(async game =>
+    {
+        if (await latest(game.Entry.Id) is not { } version) return;
+        game.LatestVersion = version;
+        game.Update(_runner.IsGameRunning(game.Entry), _runner.IsLauncherOpen(game.Entry));
+    }));
+
+    /// <summary>Berita game terpilih, diambil sekali per game selama app terbuka.</summary>
+    public async Task LoadNewsAsync(Func<GameEntry, Task<News?>> load, Func<NewsBanner, Task<(ImageSource? Image, string Title)>> loadBanner)
+    {
+        if (SelectedGame is not { News: null } game) return;
+        var language = Current.Code;
+        if (await load(game.Entry) is not { } news || language != Current.Code) return;
+        var shown = new NewsViewModel(news, loadBanner);
+        await shown.TurnAsync(1);
+        if (language == Current.Code) game.News = shown;
+    }
+
     public void Save()
     {
         try
@@ -111,6 +131,7 @@ public sealed class MainViewModel : ViewModelBase
     public void ApplySettings(GameViewModel game, GameEntry edited)
     {
         var entry = game.Entry;
+        if (entry.ExePath != edited.ExePath) game.News = null; // bisa jadi game lain
         (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
         (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
         (entry.IconPath, entry.SteamAppId) = (edited.IconPath, edited.SteamAppId);
@@ -153,7 +174,11 @@ public sealed class MainViewModel : ViewModelBase
     public void LanguageChanged()
     {
         Message = null; // pesan lama masih dalam bahasa sebelumnya
-        foreach (var game in Games) game.EntryChanged();
+        foreach (var game in Games)
+        {
+            game.News = null; // beritanya masih dalam bahasa sebelumnya
+            game.EntryChanged();
+        }
         ActiveMove?.LanguageChanged();
     }
 
@@ -208,6 +233,11 @@ public sealed class MainViewModel : ViewModelBase
     private void Play()
     {
         var game = SelectedGame!;
+        if (game.NeedsUpdate)
+        {
+            OpenLauncher();
+            return;
+        }
         var result = _runner.Launch(game.Entry);
         if (result == LaunchResult.Started) _launchBlockedUntil = _now + LaunchGrace;
         Show(result, game.Entry.Mode == LaunchMode.OfficialLauncher ? T("launcher resmi") : game.Name);
@@ -225,7 +255,7 @@ public sealed class MainViewModel : ViewModelBase
         _autoPlaying = false;
         if (result != AutoPlayResult.Started && game == SelectedGame)
             Message = result == AutoPlayResult.NoButton
-                ? T("Tombol Play di launcher resmi tidak ketemu. Klik sendiri di sana, dan pastikan Kim Launcher jalan sebagai admin.")
+                ? T("Tombol Play di launcher resmi tidak ketemu. Klik sendiri di sana.")
                 : T("Play di launcher resmi sudah diklik, tapi game belum kebuka. Cek launcher resminya.");
         Requery();
     }

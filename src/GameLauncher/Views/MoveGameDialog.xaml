@@ -18,23 +18,23 @@
             <TextBlock Text="{Binding SizeText}" />
         </StackPanel>
 
-        <TextBlock Text="{Binding Plan.Error}" Foreground="{StaticResource Bad}" TextWrapping="Wrap" Margin="0,16,0,0"
+        <TextBlock Text="{Binding Plan.Error}" Foreground="{DynamicResource Bad}" TextWrapping="Wrap" Margin="0,16,0,0"
                    Visibility="{Binding Plan.Error, Converter={StaticResource Presence}}" />
-        <TextBlock Text="{Binding Warning}" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,16,0,0"
+        <TextBlock Text="{Binding Warning}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" Margin="0,16,0,0"
                    Visibility="{Binding Warning, Converter={StaticResource Presence}}" />
         <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"
                    Visibility="{Binding Message, Converter={StaticResource Presence}}" />
 
         <StackPanel Margin="0,20,0,0" Visibility="{Binding State, Converter={StaticResource In}, ConverterParameter=Working}">
             <ProgressBar Value="{Binding Percent, Mode=OneWay}" AutomationProperties.Name="{v:T 'Kemajuan pemindahan'}" />
-            <TextBlock Text="{Binding ProgressText}" Margin="0,8,0,0" Foreground="{StaticResource TextMuted}" />
-            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}"
+            <TextBlock Text="{Binding ProgressText}" Margin="0,8,0,0" Foreground="{DynamicResource TextMuted}" />
+            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
                        Text="{v:T 'Jendela ini boleh ditutup. Pemindahan tetap jalan selama launcher terbuka.'}" />
         </StackPanel>
-        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}"
+        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
                    Text="{v:T 'Lanjutkan pemindahan, atau batalkan untuk membuang salinan yang belum selesai.'}"
                    Visibility="{Binding State, Converter={StaticResource In}, ConverterParameter=Interrupted}" />
-        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{StaticResource TextMuted}" Text="{Binding Summary}"
+        <TextBlock Margin="0,16,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}" Text="{Binding Summary}"
                    Visibility="{Binding State, Converter={StaticResource In}, ConverterParameter=AwaitingConfirm|Stuck}" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">

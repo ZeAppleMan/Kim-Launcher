@@ -51,12 +51,20 @@ public sealed class LanguageTests : IDisposable
     public void Store_RemembersLanguage_AndIgnoresBadFiles()
     {
         using var t = new TempDir();
-        var store = new LanguageStore(t.At("data"));
+        var store = new ChoiceStore(t.At("data"), "language", "id", "en");
         Assert.Equal("id", store.Load());
         store.Save("en");
         Assert.Equal("en", store.Load());
         File.WriteAllText(t.At(@"data\language.txt"), "ngawur");
         Assert.Equal("id", store.Load());
+    }
+
+    [Fact]
+    public void Skin_OnlyOverridesValuesThatExist()
+    {
+        static string[] Keys(string file) => [.. Sources(file).SelectMany(s => Regex.Matches(s, @"x:Key=""(\w+)""").Select(m => m.Groups[1].Value))];
+        Assert.NotEmpty(Keys("Genshin.xaml"));
+        Assert.Empty(Keys("Genshin.xaml").Except(Keys("Dark.xaml")));
     }
 
     private static HashSet<string> UsedTexts() =>
