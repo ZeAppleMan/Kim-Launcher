@@ -1,11 +1,8 @@
 using System.Globalization;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Data;
-using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace GameLauncher.Views;
 
@@ -15,27 +12,12 @@ public abstract class OneWayConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-/// <summary>Ikon dari file .exe, atau null kalau tidak ada.</summary>
-public sealed partial class ExeIconConverter : OneWayConverter
+public sealed class ExeIconConverter : OneWayConverter
 {
-    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string path || !File.Exists(path)) return null;
-        if (PrivateExtractIcons(path, 0, 96, 96, out var handle, out _, 1, 0) is 0 or uint.MaxValue || handle == 0) return null;
-        try
-        {
-            var icon = Imaging.CreateBitmapSourceFromHIcon(handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            icon.Freeze();
-            return icon;
-        }
-        finally { DestroyIcon(handle); }
-    }
+    private static readonly ExeIcons Icons = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher", "icons"));
 
-    [DllImport("user32.dll", EntryPoint = "PrivateExtractIconsW", CharSet = CharSet.Unicode)]
-    private static extern uint PrivateExtractIcons(string file, int index, int width, int height, out nint icon, out uint id, uint count, uint flags);
-
-    [DllImport("user32.dll")]
-    private static extern bool DestroyIcon(nint icon);
+    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => Icons.Load(value as string ?? "");
 }
 
 /// <summary>Warna latar bawaan yang tetap untuk tiap game.</summary>

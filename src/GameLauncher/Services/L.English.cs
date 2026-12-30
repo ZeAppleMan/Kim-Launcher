@@ -24,6 +24,7 @@ public sealed partial class L
         ["Siap"] = "Ready",
         ["Sedang jalan"] = "Running",
         ["Belum ketemu"] = "Not found",
+        ["Drive {0} tidak terhubung"] = "Drive {0} not connected",
         ["Belum pernah dimainkan"] = "Never played",
         ["Belum pernah"] = "Never",
         ["Kurang dari 1 menit"] = "Less than 1 min",
