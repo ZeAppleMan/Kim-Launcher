@@ -1,0 +1,375 @@
+using System.Diagnostics;
+using System.IO;
+using GameLauncher.Models;
+
+namespace GameLauncher.Services;
+
+/// <param name="Error">Alasan ditolak untuk ditampilkan ke user, atau null kalau boleh dipindah.</param>
+public sealed record MovePlan(string Source, string Destination, long Bytes, long FreeBytes, bool SameVolume, string? Error);
+public sealed record MoveProgress(string Phase, long DoneBytes, long TotalBytes);
+public sealed record DriveFacts(long FreeBytes, string Format);
+
+/// <summary>
+/// Memindahkan folder game. Folder asal tidak disentuh sampai salinannya terbukti identik,
+/// dan cadangannya hanya dihapus lewat <see cref="DeleteBackup"/>.
+/// </summary>
+public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? sameVolume = null,
+    Func<string, DriveFacts>? driveFacts = null)
+{
+    private const string BackupSuffix = ".launcher-backup";
+    private const long SpareBytes = 1L << 30;
+    private const int BufferSize = 1 << 20;
+
+    private readonly Func<string, string, bool> _sameVolume = sameVolume ?? ((a, b) =>
+        string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase));
+
+    private readonly Func<string, DriveFacts> _driveFacts = driveFacts ?? (path =>
+    {
+        var drive = new DriveInfo(Path.GetPathRoot(path)!);
+        return new DriveFacts(drive.AvailableFreeSpace, drive.DriveFormat);
+    });
+
+    public MovePlan Check(GameEntry game, string destinationParent, bool gameOrLauncherRunning)
+    {
+        var plan = new MovePlan(game.RootPath, "", 0, 0, false, null);
+        MovePlan Reject(string reason) => plan with { Error = reason };
+        try
+        {
+            if (journal.Load() is not null) return Reject("Masih ada pemindahan game yang belum selesai.");
+            if (gameOrLauncherRunning) return Reject("Tutup dulu game dan launcher resminya.");
+            if (!Directory.Exists(game.RootPath)) return Reject("Folder game tidak ditemukan.");
+            if (!Directory.Exists(destinationParent)) return Reject("Folder tujuan tidak ditemukan.");
+
+            var source = Clean(game.RootPath);
+            plan = plan with { Source = source };
+            if (IsProtected(source)) return Reject("Folder ini dipakai Windows atau berisi file lain, jadi tidak bisa dipindahkan.");
+            if (Junction.IsJunction(source)) return Reject("Folder ini cuma folder penghubung. Pilih lokasi game yang asli.");
+            if (!IsInside(Clean(game.ExePath), source)) return Reject("File .exe game tidak ada di dalam folder yang mau dipindah.");
+
+            var destination = Path.Combine(ResolveLinks(Clean(destinationParent)), Path.GetFileName(source));
+            var same = _sameVolume(source, destination);
+            plan = plan with { Destination = destination, SameVolume = same };
+            var realSource = ResolveLinks(source);
+            if (Junction.SamePath(realSource, destination)) return Reject("Game sudah ada di lokasi itu.");
+            if (IsInside(destination, realSource)) return Reject("Tujuan tidak boleh di dalam folder game itu sendiri.");
+            if (!DestinationIsFree(source, destination)) return Reject($"Sudah ada isi di {destination}.");
+            if (!same && Path.Exists(source + BackupSuffix)) return Reject($"Masih ada cadangan lama di {source + BackupSuffix}.");
+
+            var facts = _driveFacts(destination);
+            if (!IsNtfs(facts) || !IsNtfs(_driveFacts(source))) return Reject("Drive asal dan tujuan harus berformat NTFS.");
+
+            var bytes = Scan(source).Files.Sum(f => f.Length);
+            plan = plan with { Bytes = bytes, FreeBytes = facts.FreeBytes };
+            if (!same && facts.FreeBytes - SpareBytes < bytes) return Reject("Ruang di drive tujuan tidak cukup.");
+            return plan;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return Reject($"Folder tidak bisa diperiksa: {e.Message}");
+        }
+    }
+
+    public Task<MoveRecord> MoveAsync(GameEntry game, MovePlan plan, IProgress<MoveProgress>? progress, CancellationToken ct)
+    {
+        if (plan.Error is not null) throw new InvalidOperationException(plan.Error);
+        return Task.Run(() =>
+        {
+            if (journal.Load() is not null) throw new InvalidOperationException("Masih ada pemindahan game yang belum selesai.");
+            if (!DestinationIsFree(plan.Source, plan.Destination)) throw new IOException($"Sudah ada isi di {plan.Destination}.");
+
+            var record = new MoveRecord(game.Id, plan.Source, plan.Destination,
+                plan.SameVolume ? null : plan.Source + BackupSuffix, plan.SameVolume, MoveStage.Copying,
+                ReplacedLink: Junction.IsJunction(plan.Destination));
+            journal.Save(record);
+            return Run(record, progress, ct);
+        });
+    }
+
+    public Task<MoveRecord> ResumeAsync(MoveRecord record, IProgress<MoveProgress>? progress, CancellationToken ct)
+    {
+        if (record.Stage != MoveStage.Copying) throw new InvalidOperationException("Pemindahan ini tidak bisa dilanjutkan.");
+        return Task.Run(() => Run(record, progress, ct));
+    }
+
+    /// <summary>Membatalkan tahap Copying: hanya salinan baru yang dibuang.</summary>
+    public void Discard(MoveRecord record)
+    {
+        if (record.Stage != MoveStage.Copying || !IsRealFolder(record.Source))
+            throw new InvalidOperationException("Folder asal tidak utuh, jadi salinannya tidak dihapus.");
+
+        if (Junction.IsJunction(record.Destination)) Junction.Remove(record.Destination);
+        else if (Directory.Exists(record.Destination)) DeleteTree(record.Destination);
+        RelinkDestination(record);
+        journal.Clear();
+    }
+
+    /// <summary>Dipanggil saat app mulai. Merapikan pertukaran folder yang terputus.</summary>
+    public MoveRecord? RecoverSwap()
+    {
+        var record = journal.Load();
+        if (record is not { Stage: MoveStage.Swapping }) return record;
+
+        if (LinksToDestination(record)) return SaveStage(record, MoveStage.AwaitingConfirm);
+        if (IsRealFolder(record.Source)) return SaveStage(record, MoveStage.Copying);
+        if (record.Backup is not null && Directory.Exists(record.Backup))
+        {
+            Directory.Move(record.Backup, record.Source);
+            return SaveStage(record, MoveStage.Copying);
+        }
+        if (record.SameVolume && IsRealFolder(record.Destination))
+        {
+            Junction.Create(record.Source, record.Destination);
+            return SaveStage(record, MoveStage.AwaitingConfirm);
+        }
+        return record; // Misalnya drive sedang dilepas: jangan ubah apa pun.
+    }
+
+    /// <summary>Menyelesaikan pemindahan. Cadangan dihapus hanya kalau lokasi baru ada dan terhubung.</summary>
+    public void DeleteBackup(MoveRecord record)
+    {
+        if (record.Stage is not (MoveStage.AwaitingConfirm or MoveStage.DeletingBackup)
+            || !IsRealFolder(record.Destination) || !LinksToDestination(record))
+            throw new InvalidOperationException("Lokasi baru game tidak ditemukan, jadi salinan lama tidak dihapus.");
+
+        if (record.Backup is not null && Directory.Exists(record.Backup))
+        {
+            SaveStage(record, MoveStage.DeletingBackup);
+            DeleteTree(record.Backup);
+        }
+        journal.Clear();
+    }
+
+    /// <summary>Mengembalikan game ke lokasi asal. Beda drive: salinan di lokasi baru dibiarkan.</summary>
+    public void Restore(MoveRecord record)
+    {
+        var origin = record.Backup ?? record.Destination;
+        if (record.Stage != MoveStage.AwaitingConfirm || !IsRealFolder(origin))
+            throw new InvalidOperationException("Salinan lama sudah tidak utuh, jadi tidak bisa dikembalikan.");
+
+        if (LinksToDestination(record)) Junction.Remove(record.Source);
+        Directory.Move(origin, record.Source);
+        if (record.SameVolume) RelinkDestination(record);
+        journal.Clear();
+    }
+
+    private MoveRecord Run(MoveRecord record, IProgress<MoveProgress>? progress, CancellationToken ct)
+    {
+        try
+        {
+            if (Junction.IsJunction(record.Destination)) Junction.Remove(record.Destination);
+            if (!record.SameVolume)
+            {
+                var tree = Scan(record.Source);
+                Copy(record, tree, progress, ct);
+                Verify(record, tree, progress, ct);
+            }
+            ct.ThrowIfCancellationRequested();
+            return Swap(record);
+        }
+        catch
+        {
+            // Kalau folder asal belum kembali, journal dibiarkan untuk RecoverSwap.
+            if (IsRealFolder(record.Source)) Discard(record);
+            throw;
+        }
+    }
+
+    private MoveRecord Swap(MoveRecord record)
+    {
+        var parked = record.Backup ?? record.Destination;
+        SaveStage(record, MoveStage.Swapping);
+        if (record.SameVolume && Directory.Exists(record.Destination)) Directory.Delete(record.Destination); // folder kosong
+        Directory.Move(record.Source, parked);
+        try
+        {
+            Junction.Create(record.Source, record.Destination);
+        }
+        catch
+        {
+            if (Junction.IsJunction(record.Source)) Junction.Remove(record.Source);
+            Directory.Move(parked, record.Source);
+            throw;
+        }
+        return SaveStage(record, MoveStage.AwaitingConfirm);
+    }
+
+    private static void Copy(MoveRecord record, Tree tree, IProgress<MoveProgress>? progress, CancellationToken ct)
+    {
+        var meter = new Meter("Menyalin", tree.Files.Sum(f => f.Length), progress);
+        var buffer = new byte[BufferSize];
+        Directory.CreateDirectory(record.Destination);
+        foreach (var dir in tree.Folders)
+            Directory.CreateDirectory(Path.Combine(record.Destination, Path.GetRelativePath(record.Source, dir)));
+
+        foreach (var file in tree.Files)
+        {
+            ct.ThrowIfCancellationRequested();
+            var target = new FileInfo(Path.Combine(record.Destination, Path.GetRelativePath(record.Source, file.FullName)));
+            if (target.Exists)
+            {
+                if (target.Length == file.Length && target.LastWriteTimeUtc == file.LastWriteTimeUtc)
+                {
+                    meter.Add(file.Length);
+                    continue;
+                }
+                target.Attributes = FileAttributes.Normal;
+            }
+
+            using (var input = OpenRead(file.FullName))
+            using (var output = new FileStream(target.FullName, FileMode.Create, FileAccess.Write, FileShare.None, 1))
+            {
+                int read;
+                while ((read = input.Read(buffer)) > 0)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    output.Write(buffer, 0, read);
+                    meter.Add(read);
+                }
+                output.Flush(flushToDisk: true);
+            }
+            File.SetLastWriteTimeUtc(target.FullName, file.LastWriteTimeUtc);
+            File.SetAttributes(target.FullName, file.Attributes);
+        }
+    }
+
+    private static void Verify(MoveRecord record, Tree tree, IProgress<MoveProgress>? progress, CancellationToken ct)
+    {
+        var meter = new Meter("Memeriksa", tree.Files.Sum(f => f.Length), progress);
+        if (Scan(record.Destination).Files.Count != tree.Files.Count || Scan(record.Source).Files.Count != tree.Files.Count)
+            throw new IOException("Jumlah file di salinan berbeda dengan aslinya.");
+
+        byte[] left = new byte[BufferSize], right = new byte[BufferSize];
+        foreach (var file in tree.Files)
+        {
+            var relative = Path.GetRelativePath(record.Source, file.FullName);
+            using var a = OpenRead(file.FullName);
+            using var b = OpenRead(Path.Combine(record.Destination, relative));
+            int read;
+            do
+            {
+                ct.ThrowIfCancellationRequested();
+                read = a.ReadAtLeast(left, BufferSize, throwOnEndOfStream: false);
+                var other = b.ReadAtLeast(right, BufferSize, throwOnEndOfStream: false);
+                if (!left.AsSpan(0, read).SequenceEqual(right.AsSpan(0, other)))
+                    throw new IOException($"Salinan {relative} berbeda dengan aslinya.");
+                meter.Add(read);
+            } while (read == BufferSize);
+        }
+    }
+
+    private static FileStream OpenRead(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.SequentialScan);
+
+    private sealed record Tree(List<string> Folders, List<FileInfo> Files);
+
+    /// <summary>Semua isi folder, termasuk yang tersembunyi. Menolak link supaya tidak keluar dari folder game.</summary>
+    private static Tree Scan(string root)
+    {
+        var tree = new Tree([], []);
+        var pending = new Stack<DirectoryInfo>([new DirectoryInfo(root)]);
+        while (pending.TryPop(out var folder))
+        {
+            foreach (var item in folder.EnumerateFileSystemInfos())
+            {
+                if (item.LinkTarget is not null)
+                    throw new IOException($"Ada folder penghubung di dalam folder game: {item.FullName}");
+                if (item is DirectoryInfo sub)
+                {
+                    tree.Folders.Add(sub.FullName);
+                    pending.Push(sub);
+                }
+                else tree.Files.Add((FileInfo)item);
+            }
+        }
+        return tree;
+    }
+
+    /// <summary>Hapus folder tanpa pernah masuk ke junction, termasuk file read-only.</summary>
+    private static void DeleteTree(string path)
+    {
+        foreach (var item in new DirectoryInfo(path).EnumerateFileSystemInfos().ToList())
+        {
+            if (item is DirectoryInfo && item.LinkTarget is null)
+            {
+                DeleteTree(item.FullName);
+                continue;
+            }
+            if (item is FileInfo && item.Attributes.HasFlag(FileAttributes.ReadOnly)) item.Attributes = FileAttributes.Normal;
+            item.Delete();
+        }
+        new DirectoryInfo(path) { Attributes = FileAttributes.Directory }.Delete();
+    }
+
+    private MoveRecord SaveStage(MoveRecord record, MoveStage stage)
+    {
+        record = record with { Stage = stage };
+        journal.Save(record);
+        return record;
+    }
+
+    private static void RelinkDestination(MoveRecord record)
+    {
+        if (record.ReplacedLink && !Path.Exists(record.Destination)) Junction.Create(record.Destination, record.Source);
+    }
+
+    private static bool DestinationIsFree(string source, string destination)
+    {
+        if (Junction.GetTarget(destination) is not null)
+            return Junction.SamePath(ResolveLinks(destination), ResolveLinks(source));
+        return !Path.Exists(destination)
+            || (Directory.Exists(destination) && !Directory.EnumerateFileSystemEntries(destination).Any());
+    }
+
+    private static bool LinksToDestination(MoveRecord record) =>
+        Junction.SamePath(Junction.GetTarget(record.Source), record.Destination);
+
+    private static bool IsRealFolder(string path) => Directory.Exists(path) && !Junction.IsJunction(path);
+    private static bool IsNtfs(DriveFacts facts) => string.Equals(facts.Format, "NTFS", StringComparison.OrdinalIgnoreCase);
+    private static string Clean(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+    private static bool IsInside(string path, string folder) =>
+        path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Path asli setelah semua junction di sepanjang path diikuti.</summary>
+    private static string ResolveLinks(string path)
+    {
+        var parent = Path.GetDirectoryName(path);
+        if (parent is null) return path;
+        var full = Path.Combine(ResolveLinks(parent), Path.GetFileName(path));
+        var target = Directory.Exists(full) ? new DirectoryInfo(full).ResolveLinkTarget(returnFinalTarget: true) : null;
+        return target is null ? full : Clean(target.FullName);
+    }
+
+    private static bool IsProtected(string source)
+    {
+        if (Path.GetDirectoryName(source) is null) return true;
+        var windows = Folder(Environment.SpecialFolder.Windows);
+        if (IsInside(source, windows)) return true;
+
+        var profile = Folder(Environment.SpecialFolder.UserProfile);
+        string[] shared =
+        [
+            windows, profile, Path.Combine(profile, "Downloads"), Clean(AppContext.BaseDirectory),
+            Folder(Environment.SpecialFolder.ProgramFiles), Folder(Environment.SpecialFolder.ProgramFilesX86),
+            Folder(Environment.SpecialFolder.CommonApplicationData), Folder(Environment.SpecialFolder.DesktopDirectory),
+            Folder(Environment.SpecialFolder.MyDocuments),
+        ];
+        return shared.Any(s => Junction.SamePath(s, source) || IsInside(s, source));
+
+        static string Folder(Environment.SpecialFolder folder) => Environment.GetFolderPath(folder);
+    }
+
+    /// <summary>Laporan progress dibatasi supaya UI tidak kebanjiran.</summary>
+    private sealed class Meter(string phase, long total, IProgress<MoveProgress>? progress)
+    {
+        private long _done, _lastReport;
+
+        public void Add(long bytes)
+        {
+            _done += bytes;
+            if (_done < total && _lastReport != 0 && Stopwatch.GetElapsedTime(_lastReport).TotalMilliseconds < 100) return;
+            _lastReport = Stopwatch.GetTimestamp();
+            progress?.Report(new MoveProgress(phase, _done, total));
+        }
+    }
+}
