@@ -22,6 +22,9 @@ public sealed class BackgroundView : Grid
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(nameof(Source), typeof(string),
         typeof(BackgroundView), new PropertyMetadata(null, (view, _) => ((BackgroundView)view).Open()));
 
+    private static readonly Brush Surface = CreateSurface(); // sama dengan Surface di Dark.xaml
+    private static readonly Brush FadeOut = CreateFadeOut();
+
     private readonly DispatcherTimer _gifTimer = new(DispatcherPriority.Background);
     private GifAnimation? _gif;
     private MediaElement? _video;
@@ -99,10 +102,11 @@ public sealed class BackgroundView : Grid
         Children.Clear();
     }
 
-    // Rata kanan: karakter di art game biasanya di kanan, sedangkan judul ada di kiri.
-    private void Show(ImageSource image) => Children.Add(new Image
+    /// <summary>Lebar gambar selalu utuh; bawahnya memudar ke warna gelap app.</summary>
+    // StackPanel tidak membatasi tinggi, jadi gambar mengikuti lebar jendela dan yang terlalu tinggi terpotong di bawah.
+    private void Show(ImageSource image) => Children.Add(new StackPanel
     {
-        Source = image, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+        Background = Surface, Children = { new Image { Source = image, OpacityMask = FadeOut } },
     });
 
     private void OpenGif(string path)
@@ -139,6 +143,20 @@ public sealed class BackgroundView : Grid
     {
         Clear();
         Failed?.Invoke(path);
+    }
+
+    private static SolidColorBrush CreateSurface()
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(0x10, 0x13, 0x19));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static LinearGradientBrush CreateFadeOut()
+    {
+        var brush = new LinearGradientBrush(Colors.Black, Colors.Transparent, 90) { GradientStops = { [0] = new(Colors.Black, 0.7) } };
+        brush.Freeze();
+        return brush;
     }
 
     private static BitmapImage LoadImage(string path)

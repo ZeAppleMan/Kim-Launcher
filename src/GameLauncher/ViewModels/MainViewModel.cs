@@ -16,7 +16,10 @@ public sealed class MainViewModel : ViewModelBase
     private readonly Func<string?> _pickExe;
     private readonly Func<GameViewModel, bool> _confirmRemove;
     private readonly GameMover? _mover;
-    private readonly Func<GameEntry, PastPlay>? _history;
+    private readonly Func<GameEntry, Task<AutoPlayResult>>? _autoPlay;
+    private readonly Func<GameEntry, string?>? _findArt;
+    private readonly Func<Func<GameEntry, PastPlay>>? _history;
+    private bool _autoPlaying;
     private readonly PlaytimeTracker _tracker = new();
     private GameViewModel? _selected;
     private string? _message;
@@ -24,20 +27,23 @@ public sealed class MainViewModel : ViewModelBase
 
     public MainViewModel(GameStore store, GameDetector detector, GameRunner runner,
         Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove, GameMover? mover = null,
-        Func<GameEntry, PastPlay>? history = null)
+        Func<GameEntry, Task<AutoPlayResult>>? autoPlay = null, Func<GameEntry, string?>? findArt = null, Func<Func<GameEntry, PastPlay>>? history = null)
     {
-        (_store, _runner, _pickExe, _confirmRemove, _mover, _history) = (store, runner, pickExe, confirmRemove, mover, history);
+        (_store, _runner, _pickExe, _confirmRemove, _mover) = (store, runner, pickExe, confirmRemove, mover);
+        (_autoPlay, _findArt, _history) = (autoPlay, findArt, history);
         PlayCommand = new RelayCommand(Play, CanPlay);
         OpenLauncherCommand = new RelayCommand(OpenLauncher, () => SelectedGame?.Entry.LauncherPath is not null && !IsMoving(SelectedGame));
         AddGameCommand = new RelayCommand(AddGame);
         RemoveGameCommand = new RelayCommand(RemoveGame, () => CanEdit);
 
         var saved = store.Load();
-        var entries = saved.Count > 0 ? saved : detector.Detect().Select(d => ToEntry(d, chooseRoot)).ToList();
-        Games = new(entries.Select(e => new GameViewModel(e)));
+        if (saved is not null) FillMissing(saved, detector);
+        var entries = saved ?? detector.Detect().Select(d => ToEntry(d, chooseRoot)).ToList();
+        Games = new(entries.Select(e => new GameViewModel(e, findArt)));
         SelectedGame = Games.FirstOrDefault();
-        var raised = Games.Count(g => AddHistory(g.Entry)) > 0;
-        if (saved.Count == 0 || raised) Save();
+        var raised = AddHistory(Games.Select(g => g.Entry));
+        if (saved is null || raised) Save();
+        if (store.CorruptBackup is { } backup) Message = T("Daftar game rusak dan dibuat ulang. File lamanya disimpan di {0}", backup);
         RecoverMove();
     }
 
@@ -80,7 +86,7 @@ public sealed class MainViewModel : ViewModelBase
             var wasRunning = game.State == GameState.Running;
             var running = _runner.IsGameRunning(game.Entry);
             _tracker.Tick(game.Entry, running, now);
-            game.Update(running);
+            game.Update(running, _runner.IsLauncherOpen(game.Entry));
             stopped |= wasRunning && !running;
             if (running && !wasRunning && game == SelectedGame) Message = null;
         }
@@ -107,9 +113,9 @@ public sealed class MainViewModel : ViewModelBase
         var entry = game.Entry;
         (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
         (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
-        entry.IconPath = edited.IconPath;
-        (entry.LauncherPath, entry.LauncherArguments) = (edited.LauncherPath, edited.LauncherArguments);
-        game.Update(_runner.IsGameRunning(entry));
+        (entry.IconPath, entry.SteamAppId) = (edited.IconPath, edited.SteamAppId);
+        (entry.LauncherPath, entry.LauncherArguments, entry.AutoPlay) = (edited.LauncherPath, edited.LauncherArguments, edited.AutoPlay);
+        game.Update(_runner.IsGameRunning(entry), _runner.IsLauncherOpen(entry));
         game.EntryChanged();
         Save();
         Requery();
@@ -125,7 +131,7 @@ public sealed class MainViewModel : ViewModelBase
         Save();
     }
 
-    /// <summary>null mengembalikan latar bawaan.</summary>
+    /// <summary>null mengembalikan gambar otomatis atau latar bawaan.</summary>
     public void SetBackground(string? path)
     {
         if (SelectedGame is not { } game) return;
@@ -183,9 +189,10 @@ public sealed class MainViewModel : ViewModelBase
     }
 
     /// <summary>Memakai angka terbesar, bukan jumlahnya: Steam dan Windows ikut mencatat waktu yang sama.</summary>
-    private bool AddHistory(GameEntry entry)
+    private bool AddHistory(IEnumerable<GameEntry> entries) => _history?.Invoke() is { } find && entries.Count(e => Raise(e, find(e))) > 0;
+
+    private static bool Raise(GameEntry entry, PastPlay past)
     {
-        if (_history?.Invoke(entry) is not { } past) return false;
         var last = PlaytimeHistory.Later(entry.LastPlayed, past.LastPlayed);
         if (past.Time <= entry.Playtime && last == entry.LastPlayed) return false;
         if (past.Time > entry.Playtime) entry.Playtime = past.Time;
@@ -196,7 +203,7 @@ public sealed class MainViewModel : ViewModelBase
     private bool IsBusy(GameEntry entry) => _runner.IsGameRunning(entry) || _runner.IsLauncherRunning(entry);
     private bool IsMoving(GameViewModel game) => ActiveMove is { State: MoveState.Working } move && move.Game == game.Entry;
 
-    private bool CanPlay() => SelectedGame?.State == GameState.Ready && !IsMoving(SelectedGame) && _now >= _launchBlockedUntil;
+    private bool CanPlay() => SelectedGame is { State: GameState.Ready, LauncherOpen: false } && !IsMoving(SelectedGame) && !_autoPlaying && _now >= _launchBlockedUntil;
 
     private void Play()
     {
@@ -204,6 +211,23 @@ public sealed class MainViewModel : ViewModelBase
         var result = _runner.Launch(game.Entry);
         if (result == LaunchResult.Started) _launchBlockedUntil = _now + LaunchGrace;
         Show(result, game.Entry.Mode == LaunchMode.OfficialLauncher ? T("launcher resmi") : game.Name);
+        if (result == LaunchResult.Started && _autoPlay is not null && game.Entry is { Mode: LaunchMode.OfficialLauncher, AutoPlay: true })
+            _ = AutoPlayAsync(game);
+    }
+
+    private async Task AutoPlayAsync(GameViewModel game)
+    {
+        _autoPlaying = true;
+        Requery();
+        var result = AutoPlayResult.NoButton;
+        try { result = await _autoPlay!(game.Entry); }
+        catch (Exception) { } // error apa pun berarti gagal diklik; Play tidak boleh terkunci terus
+        _autoPlaying = false;
+        if (result != AutoPlayResult.Started && game == SelectedGame)
+            Message = result == AutoPlayResult.NoButton
+                ? T("Tombol Play di launcher resmi tidak ketemu. Klik sendiri di sana, dan pastikan Kim Launcher jalan sebagai admin.")
+                : T("Play di launcher resmi sudah diklik, tapi game belum kebuka. Cek launcher resminya.");
+        Requery();
     }
 
     private void OpenLauncher() => Show(_runner.OpenLauncher(SelectedGame!.Entry), T("launcher resmi"));
@@ -230,9 +254,9 @@ public sealed class MainViewModel : ViewModelBase
             game = new GameViewModel(new GameEntry
             {
                 Id = Guid.NewGuid().ToString("N"), Name = name,
-            });
+            }, _findArt);
             game.Entry.UseExe(exe);
-            AddHistory(game.Entry);
+            AddHistory([game.Entry]);
             game.Update(_runner.IsGameRunning(game.Entry));
             Games.Add(game);
             Save();
@@ -256,6 +280,20 @@ public sealed class MainViewModel : ViewModelBase
         OpenLauncherCommand.Requery();
         RemoveGameCommand.Requery();
         Notify(nameof(CanEdit));
+    }
+
+    /// <summary>Melengkapi lokasi yang dulu belum ketemu. Lokasi yang sudah terisi tidak diubah.</summary>
+    private static void FillMissing(List<GameEntry> saved, GameDetector detector)
+    {
+        if (!saved.Any(g => GameDetector.KnownIds.Contains(g.Id) && (g.ExePath.Length == 0 || g.LauncherPath is null))) return;
+        foreach (var found in detector.Detect())
+        {
+            if (saved.Find(g => g.Id == found.Template.Id) is not { } entry) continue;
+            entry.LauncherPath ??= found.Template.LauncherPath;
+            if (entry.ExePath.Length > 0 || found.Roots.Count != 1) continue;
+            entry.RootPath = found.Roots[0];
+            entry.ExePath = Path.Combine(entry.RootPath, found.Template.ExePath);
+        }
     }
 
     private static GameEntry ToEntry(DetectedGame found, Func<DetectedGame, string?> chooseRoot)

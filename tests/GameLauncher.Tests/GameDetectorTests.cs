@@ -1,3 +1,4 @@
+using System.IO;
 using GameLauncher.Services;
 
 namespace GameLauncher.Tests;
@@ -73,12 +74,48 @@ public class GameDetectorTests
         Assert.Equal(gryph, Find("endfield", [], registry).Template.LauncherPath);
     }
 
+    [Theory]
+    [InlineData(@"SILVERPALACE\Silver Palace")]
+    [InlineData(@"Games\SILVERPALACE\Silver Palace")]
+    public void Detect_GameInsideAnotherFolder_IsFound(string folder)
+    {
+        using var t = new TempDir();
+        t.File(Path.Combine(folder, "SilverPalaceClient.exe"));
+
+        Assert.Equal([t.At(folder)], Find("silver-palace", [t.Path]).Roots);
+    }
+
+    [Fact]
+    public void Detect_EndfieldInsideItsLauncherFolder_IsFound()
+    {
+        using var t = new TempDir();
+        t.File(@"Endfields\GRYPHLINK\games\EndField Game\Endfield.exe");
+
+        var game = Find("endfield", [], new() { [(@"Software\GRYPHLINK\Launcher\*", "install_path")] = t.At(@"Endfields\GRYPHLINK") });
+
+        Assert.Equal([t.At(@"Endfields\GRYPHLINK\games\EndField Game")], game.Roots);
+    }
+
+    [Fact]
+    public void Detect_FindsSilverPalaceLauncherFromRegistry()
+    {
+        using var t = new TempDir();
+        var launcher = t.File(@"SILVERPALACE\Launcher.exe");
+
+        var game = Find("silver-palace", [], new()
+        {
+            [(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\SilverPalaceLauncherGlobal", "InstallLocation")] = t.At("SILVERPALACE"),
+        });
+
+        Assert.Equal(launcher, game.Template.LauncherPath);
+    }
+
     [Fact]
     public void Detect_NothingInstalled_ReturnsThreeWithEmptyRoots()
     {
         var games = new GameDetector([@"Q:\tidak-ada\"], (_, _) => null).Detect();
 
-        Assert.Equal(["genshin", "endfield", "silver-palace"], games.Select(g => g.Template.Id));
+        Assert.Equal(GameDetector.KnownIds, games.Select(g => g.Template.Id));
         Assert.All(games, g => Assert.Empty(g.Roots));
     }
 

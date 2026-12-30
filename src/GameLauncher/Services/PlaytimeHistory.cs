@@ -11,13 +11,16 @@ public sealed record PastPlay(TimeSpan Time, DateTimeOffset? LastPlayed);
 /// <summary>
 /// Waktu main yang sudah dicatat Steam dan Windows. Hanya membaca, dan hanya angka waktunya.
 /// Steam akurat. Windows (UserAssist) menghitung saat jendela aktif saja, jadi angkanya bisa jauh di bawah yang sebenarnya.
+/// Catatannya dibaca sekali per objek, jadi pakai satu objek untuk banyak game dan jangan disimpan.
 /// </summary>
-public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerable<(string Path, byte[] Data)>> windowsUsage)
+public sealed partial class PlaytimeHistory(string? steamFolder, Func<string?> steamAccount, Func<IEnumerable<(string Path, byte[] Data)>> windowsUsage)
 {
     private const string UsageKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
     private static readonly PastPlay None = new(TimeSpan.Zero, null);
+    private readonly Lazy<string?> _steamConfig = new(() => ReadSteamConfig(steamFolder, steamAccount()));
+    private readonly Lazy<List<(string Path, byte[] Data)>> _windowsUsage = new(() => windowsUsage().ToList());
 
-    public static PlaytimeHistory ForThisPc() => new(ReadSteamFolder(), ReadWindowsUsage);
+    public static PlaytimeHistory ForThisPc() => new(SteamGame.Folder, SteamGame.ActiveAccount, ReadWindowsUsage);
 
     public PastPlay Find(GameEntry game)
     {
@@ -29,32 +32,17 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
 
     private PastPlay FromSteam(GameEntry game)
     {
-        if (steamFolder is null || SteamAppId(game.ExePath) is not { } id) return None;
-        var best = None;
-        // Satu folder per akun Steam di PC ini.
-        foreach (var account in Directory.EnumerateDirectories(Path.Combine(steamFolder, "userdata")))
-        {
-            var file = Path.Combine(account, "config", "localconfig.vdf");
-            if (!File.Exists(file)) continue;
-            var (minutes, last) = ReadSteamApp(ReadShared(file), id);
-            var time = TimeSpan.FromMinutes(minutes);
-            best = new PastPlay(time > best.Time ? time : best.Time, Later(best.LastPlayed, last > 0 ? DateTimeOffset.FromUnixTimeSeconds(last) : null));
-        }
-        return best;
+        // Hanya akun yang sedang login: PC ini bisa dipakai bergantian, dan angka yang sudah masuk tidak pernah turun lagi.
+        if (SteamGame.AppId(game) is not { } id || _steamConfig.Value is not { } config) return None;
+        var (minutes, last) = ReadSteamApp(config, id);
+        return new PastPlay(TimeSpan.FromMinutes(minutes), last > 0 ? DateTimeOffset.FromUnixTimeSeconds(last) : null);
     }
 
-    /// <summary>Game Steam ada di steamapps\common\(installdir); nomornya ada di appmanifest di sebelahnya.</summary>
-    private static string? SteamAppId(string exe)
+    private static string? ReadSteamConfig(string? folder, string? account)
     {
-        const string marker = @"\steamapps\common\";
-        var at = exe.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        if (at < 0) return null;
-        var folder = exe[(at + marker.Length)..].Split('\\')[0];
-        var library = exe[..(at + @"\steamapps".Length)];
-        foreach (var manifest in Directory.EnumerateFiles(library, "appmanifest_*.acf"))
-            if (InstallDir().Match(ReadShared(manifest)) is { Success: true } m && m.Groups[1].Value.Equals(folder, StringComparison.OrdinalIgnoreCase))
-                return Path.GetFileNameWithoutExtension(manifest)["appmanifest_".Length..];
-        return null;
+        if (string.IsNullOrEmpty(folder) || account is null) return null;
+        var file = Path.Combine(folder, "userdata", account, "config", "localconfig.vdf");
+        return File.Exists(file) ? SteamGame.ReadShared(file) : null;
     }
 
     private static (long Minutes, long Last) ReadSteamApp(string config, string id)
@@ -76,8 +64,8 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
                 {
                     if (depth == 1 && long.TryParse(token.Groups[1].Value, out var number) && number is > 0 and < int.MaxValue)
                     {
-                        if (key == "Playtime") minutes = Math.Max(minutes, number);
-                        else if (key == "LastPlayed") last = Math.Max(last, number);
+                        if (key.Equals("Playtime", StringComparison.OrdinalIgnoreCase)) minutes = Math.Max(minutes, number);
+                        else if (key.Equals("LastPlayed", StringComparison.OrdinalIgnoreCase)) last = Math.Max(last, number);
                     }
                     key = null;
                 }
@@ -91,12 +79,12 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
         if (game.ProcessName.Length == 0 || game.RootPath.Length == 0) return None;
         var (root, exe) = (Path.TrimEndingDirectorySeparator(game.RootPath) + "\\", "\\" + game.ProcessName + ".exe");
         var total = None;
-        foreach (var (path, data) in windowsUsage())
+        foreach (var (path, data) in _windowsUsage.Value)
         {
             if (data.Length < 68 || !path.StartsWith(root, StringComparison.OrdinalIgnoreCase) || !path.EndsWith(exe, StringComparison.OrdinalIgnoreCase)) continue;
             var last = BitConverter.ToInt64(data, 60);
             total = new PastPlay(total.Time + TimeSpan.FromMilliseconds(BitConverter.ToUInt32(data, 12)),
-                Later(total.LastPlayed, last > 0 ? DateTimeOffset.FromFileTime(last) : null));
+                Later(total.LastPlayed, last > 0 && last <= DateTime.UtcNow.ToFileTimeUtc() ? DateTimeOffset.FromFileTime(last) : null));
         }
         return total;
     }
@@ -108,18 +96,6 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
         {
             return None; // catatan pihak lain hanya pelengkap
         }
-    }
-
-    private static string ReadShared(string path)
-    {
-        using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
-        return reader.ReadToEnd();
-    }
-
-    private static string? ReadSteamFolder()
-    {
-        using var key = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam");
-        return key?.GetValue("SteamPath") as string;
     }
 
     private static List<(string, byte[])> ReadWindowsUsage()
@@ -142,9 +118,6 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
     private static string RealPath(string path) => path
         .Replace("{6D809377-6AF0-444B-8957-A3773F02200E}", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles))
         .Replace("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}", Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86));
-
-    [GeneratedRegex("\"installdir\"\\s+\"([^\"]+)\"")]
-    private static partial Regex InstallDir();
 
     [GeneratedRegex("\"((?:[^\"\\\\]|\\\\.)*)\"|[{}]")]
     private static partial Regex Token();

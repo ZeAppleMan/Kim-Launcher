@@ -35,17 +35,7 @@ public sealed class MoveJournal(string directory)
         }
     }
 
-    public void Save(MoveRecord record)
-    {
-        Directory.CreateDirectory(directory);
-        var temp = _path + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create))
-        {
-            JsonSerializer.Serialize(stream, record);
-            stream.Flush(flushToDisk: true);
-        }
-        File.Move(temp, _path, overwrite: true);
-    }
+    public void Save(MoveRecord record) => JsonFile.Save(_path, record);
 
     public void Clear() => File.Delete(_path);
 }

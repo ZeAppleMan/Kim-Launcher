@@ -22,8 +22,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         DarkTitleBar.Apply(this);
         _language = language;
+        var autoPlay = LauncherAutoPlay.ForThisPc(runner);
         var viewModel = _viewModel = new MainViewModel(store, detector, runner, ChooseRootDialog.Ask, PickExe, ConfirmRemove, mover,
-            PlaytimeHistory.ForThisPc().Find);
+            // Launcher resmi jalan sebagai admin, dan Windows tidak mengizinkan app biasa mengekliknya.
+            game => Environment.IsPrivilegedProcess ? autoPlay.PlayAsync(game) : Task.FromResult(AutoPlayResult.NoButton),
+            GameArt.ForThisPc().Find, () => PlaytimeHistory.ForThisPc().Find);
         Hero.Failed += path => viewModel.Message =
             T("{0} tidak bisa ditampilkan Windows. Untuk video, coba MP4 (H.264).", Path.GetFileName(path));
         DataContext = viewModel;

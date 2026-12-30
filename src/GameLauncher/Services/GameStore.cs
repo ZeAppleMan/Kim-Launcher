@@ -9,26 +9,25 @@ public sealed class GameStore(string directory)
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
     private readonly string _path = Path.Combine(directory, "games.json");
 
-    public List<GameEntry> Load()
+    /// <summary>Tempat file rusak disimpan, kalau <see cref="Load"/> terakhir menemukannya.</summary>
+    public string? CorruptBackup { get; private set; }
+
+    /// <summary>null kalau belum ada daftar yang bisa dibaca; kosong kalau user menghapus semua game.</summary>
+    public List<GameEntry>? Load()
     {
-        if (!File.Exists(_path)) return [];
+        if (!File.Exists(_path)) return null;
         try
         {
             var games = JsonSerializer.Deserialize<List<GameEntry?>>(File.ReadAllText(_path));
-            return games?.OfType<GameEntry>().ToList() ?? [];
+            return games?.OfType<GameEntry>().ToList();
         }
         catch (JsonException)
         {
-            File.Move(_path, $"{_path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmssfff}");
-            return [];
+            CorruptBackup = $"{_path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmssfff}";
+            File.Move(_path, CorruptBackup);
+            return null;
         }
     }
 
-    public void Save(IReadOnlyList<GameEntry> games)
-    {
-        Directory.CreateDirectory(directory);
-        var temp = _path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(games, Options));
-        File.Move(temp, _path, overwrite: true);
-    }
+    public void Save(IReadOnlyList<GameEntry> games) => JsonFile.Save(_path, games, Options);
 }

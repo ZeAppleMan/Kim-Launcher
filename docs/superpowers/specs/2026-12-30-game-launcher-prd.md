@@ -50,7 +50,11 @@ Registry (HKCU):
 
 **R9 Privasi.** App tidak membaca atau menyimpan password, token, atau sesi. Tidak ada akses internet.
 
-**R10 Tampilan.** Tema gelap, sidebar daftar game, area utama dengan background, dan tombol Play besar. Teks bahasa Indonesia dan English, bisa diganti tanpa restart dan tersimpan. Title bar dibuat sendiri supaya background penuh sampai atas; tindakan game ada di menu ⋯ di sebelah Play. Artwork publisher tidak masuk repo.
+**R10 Tampilan.** Tema gelap, sidebar daftar game, area utama dengan background, dan tombol Play besar. Teks bahasa Indonesia dan English, bisa diganti tanpa restart dan tersimpan. Title bar dibuat sendiri supaya background penuh sampai atas; tindakan game ada di menu ⋯ di sebelah Play. Artwork publisher tidak masuk repo; kalau user belum memilih background, app memakai gambar yang sudah disimpan Steam atau launcher Silver Palace di PC.
+
+**R12 Game Steam.** Exe di folder `steamapps` milik game yang terpasang dibuka dengan `steam.exe -applaunch <appid>`, supaya waktu main tercatat di Steam. Selain itu exe dibuka langsung.
+
+**R11 Klik Play otomatis.** Opsional per game, bawaannya mati, hanya untuk mode launcher resmi. App mencari tombol `Start Game`/`Play` lewat UI Automation dan mengekliknya sekali; kalau tidak ketemu dalam 60 detik, user diberi tahu. Tidak memakai OCR, posisi layar, atau argumen `Key` milik launcher. Manifest tetap `asInvoker`; user menjalankan app sebagai admin hanya kalau mau memakai fitur ini, karena `games.json` bisa diubah program tanpa admin. Setelah klik, app menunggu game jalan dan memberi tahu user kalau tidak; klik tidak diulang.
 
 ## Risiko
 - **Buka langsung belum terbukti** untuk ketiga game. Endfield atau Silver Palace mungkin butuh argumen dari launcher resminya. Dites di Task 3, sebelum UI dibuat. Kalau ditolak, default game itu jadi launcher resmi.

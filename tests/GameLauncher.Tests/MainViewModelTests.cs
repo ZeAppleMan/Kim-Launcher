@@ -11,10 +11,12 @@ public sealed class MainViewModelTests : IDisposable
     private static readonly DateTimeOffset T0 = new(2026, 12, 30, 9, 0, 0, TimeSpan.Zero);
     private readonly TempDir _t = new();
     private readonly HashSet<string> _running = [];
+    private readonly HashSet<string> _windows = [];
     private readonly List<ProcessStartInfo> _started = [];
     private readonly GameStore _store;
     private Func<DetectedGame, string?> _choose = _ => throw new InvalidOperationException("tidak perlu bertanya");
     private string? _pickedExe;
+    private Func<GameEntry, Task<AutoPlayResult>> _autoPlay = _ => throw new InvalidOperationException("tidak boleh klik otomatis");
 
     public MainViewModelTests() => _store = new GameStore(_t.At("data"));
     public void Dispose() => _t.Dispose();
@@ -23,8 +25,8 @@ public sealed class MainViewModelTests : IDisposable
     {
         if (saved.Length > 0) _store.Save(saved);
         var vm = new MainViewModel(_store, new GameDetector([_t.At("E"), _t.At("H")], (_, _) => null),
-            new GameRunner(i => { _started.Add(i); return null; }, _running.Contains),
-            d => _choose(d), () => _pickedExe, _ => true);
+            new GameRunner(i => { _started.Add(i); return null; }, _running.Contains, _windows.Contains),
+            d => _choose(d), () => _pickedExe, _ => true, autoPlay: g => _autoPlay(g));
         vm.Refresh(T0);
         return vm;
     }
@@ -71,6 +73,23 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(vm.PlayCommand.CanExecute(null));
     }
 
+    [Theory]
+    [InlineData(LaunchMode.OfficialLauncher, false, "Launcher resmi terbuka")]
+    [InlineData(LaunchMode.Direct, true, "Siap")]
+    public void Play_DisabledWhileOfficialLauncherWindowIsOpen(LaunchMode mode, bool canPlay, string status)
+    {
+        var game = Installed();
+        (game.Mode, game.LauncherPath, game.LauncherProcessNames) = (mode, _t.File("launcher.exe"), ["HYP"]);
+        _windows.Add("HYP");
+        var vm = Create(game);
+        Assert.Equal((canPlay, status), (vm.PlayCommand.CanExecute(null), vm.SelectedGame!.StatusText));
+
+        _windows.Clear(); // ditutup atau masuk tray
+        _running.Add("HYP");
+        vm.Refresh(T0.AddSeconds(5));
+        Assert.True(vm.PlayCommand.CanExecute(null));
+    }
+
     [Fact]
     public void Play_DoubleClick_StartsOnce()
     {
@@ -81,6 +100,52 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Single(_started);
         vm.Refresh(T0.AddSeconds(20)); // game gagal terbuka: boleh dicoba lagi
         Assert.True(vm.PlayCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(AutoPlayResult.Started, "Membuka launcher resmi")]
+    [InlineData(AutoPlayResult.NoButton, "tidak ketemu")]
+    [InlineData(AutoPlayResult.NotStarted, "belum kebuka")]
+    public void Play_AutoPlay_BlocksPlayUntilDoneAndReportsFailure(AutoPlayResult result, string message)
+    {
+        var done = new TaskCompletionSource<AutoPlayResult>();
+        _autoPlay = _ => done.Task;
+        var game = Installed();
+        (game.Mode, game.AutoPlay, game.LauncherPath) = (LaunchMode.OfficialLauncher, true, _t.File("launcher.exe"));
+        var vm = Create(game);
+
+        vm.PlayCommand.Execute(null);
+        vm.Refresh(T0.AddSeconds(20));
+        Assert.False(vm.PlayCommand.CanExecute(null));
+
+        done.SetResult(result);
+        Assert.True(vm.PlayCommand.CanExecute(null));
+        Assert.Contains(message, vm.Message);
+    }
+
+    [Fact]
+    public void Play_AutoPlayThrows_UnlocksPlayAndTellsUser()
+    {
+        _autoPlay = _ => Task.FromException<AutoPlayResult>(new UnauthorizedAccessException());
+        var game = Installed();
+        (game.Mode, game.AutoPlay, game.LauncherPath) = (LaunchMode.OfficialLauncher, true, _t.File("launcher.exe"));
+        var vm = Create(game);
+
+        vm.PlayCommand.Execute(null);
+        Assert.Contains("tidak ketemu", vm.Message);
+        vm.Refresh(T0.AddSeconds(20));
+        Assert.True(vm.PlayCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(LaunchMode.Direct, true)]
+    [InlineData(LaunchMode.OfficialLauncher, false)]
+    public void Play_AutoPlayOffOrDirect_NeverClicks(LaunchMode mode, bool autoPlay)
+    {
+        var game = Installed();
+        (game.Mode, game.AutoPlay, game.LauncherPath) = (mode, autoPlay, _t.File("launcher.exe"));
+        Create(game).PlayCommand.Execute(null);
+        Assert.Single(_started);
     }
 
     [Fact]
@@ -95,7 +160,7 @@ public sealed class MainViewModelTests : IDisposable
         var game = vm.Games.Single(g => g.Entry.Id == "silver-palace");
         Assert.Equal(exe, game.Entry.ExePath);
         Assert.Equal(_t.At(@"H\Silver Palace"), game.Entry.RootPath);
-        Assert.Equal(3, _store.Load().Count);
+        Assert.Equal(3, _store.Load()!.Count);
     }
 
     [Fact]
@@ -105,6 +170,29 @@ public sealed class MainViewModelTests : IDisposable
         _t.File(@"H\Genshin Impact game\GenshinImpact.exe");
         _choose = _ => null;
         Assert.Equal("Belum ketemu", Create().Games.Single(g => g.Entry.Id == "genshin").StatusText);
+    }
+
+    [Fact]
+    public void Startup_FillsMissingLocation_ButKeepsChosenOne()
+    {
+        var exe = _t.File(@"E\Silver Palace\SilverPalaceClient.exe");
+        _t.File(@"E\EndField Game\Endfield.exe");
+        var chosen = Installed("endfield");
+
+        var vm = Create(new GameEntry { Id = "silver-palace", Name = "Silver Palace" }, chosen);
+
+        Assert.Equal(exe, vm.Games[0].ExePath);
+        Assert.Equal(_t.At(@"E\Silver Palace"), vm.Games[0].Entry.RootPath);
+        Assert.Equal(chosen.ExePath, vm.Games[1].ExePath);
+    }
+
+    [Fact]
+    public void Startup_SeveralLocationsForSkippedGame_StaysEmptyWithoutAsking()
+    {
+        _t.File(@"E\Silver Palace\SilverPalaceClient.exe");
+        _t.File(@"H\Silver Palace\SilverPalaceClient.exe");
+
+        Assert.Equal("", Create(new GameEntry { Id = "silver-palace", Name = "Silver Palace" }).Games[0].ExePath);
     }
 
     [Fact]
@@ -120,7 +208,17 @@ public sealed class MainViewModelTests : IDisposable
         Assert.Equal("reverse1999", added.Name);
         Assert.Equal("reverse1999", added.ProcessName);
         Assert.Equal(_t.At("Reverse 1999"), added.RootPath);
-        Assert.Equal(2, _store.Load().Count);
+        Assert.Equal(2, _store.Load()!.Count);
+    }
+
+    [Fact]
+    public void Add_WhenAnotherGameHasNoLocation_Works()
+    {
+        var vm = Create(new GameEntry { Id = "genshin", Name = "Genshin Impact" });
+        _pickedExe = _t.File("steam.exe");
+        vm.AddGameCommand.Execute(null);
+        Assert.Equal(_pickedExe, vm.SelectedGame!.ExePath);
+        Assert.Equal(2, _store.Load()!.Count);
     }
 
     [Fact]
@@ -129,9 +227,25 @@ public sealed class MainViewModelTests : IDisposable
         var game = Installed();
         var vm = Create(game, Installed("lain"));
         vm.RemoveGameCommand.Execute(null);
-        Assert.Equal(["lain"], _store.Load().Select(g => g.Id));
+        Assert.Equal(["lain"], _store.Load()!.Select(g => g.Id));
         Assert.Equal("lain", vm.SelectedGame!.Entry.Id);
         Assert.True(File.Exists(game.ExePath));
+    }
+
+    [Fact]
+    public void Remove_LastGame_StaysRemovedAfterRestart()
+    {
+        Create(Installed()).RemoveGameCommand.Execute(null);
+        Assert.Empty(Create().Games);
+    }
+
+    [Fact]
+    public void Startup_CorruptGameList_TellsUser()
+    {
+        _t.File(@"data\games.json", new string('\0', 100)); // seperti setelah mati listrik
+        var vm = Create();
+        Assert.Equal(3, vm.Games.Count);
+        Assert.Contains(".corrupt-", vm.Message);
     }
 
     [Fact]
@@ -143,12 +257,14 @@ public sealed class MainViewModelTests : IDisposable
         var edit = vm.SelectedGame!.Entry.Clone();
         edit.Name = "Baru";
         edit.Arguments = "-dx12";
+        edit.AutoPlay = true;
         edit.Playtime = TimeSpan.Zero; // waktu main bertambah selama dialog terbuka: jangan ditimpa
 
         vm.ApplySettings(vm.SelectedGame, edit);
 
-        var saved = _store.Load().Single();
+        var saved = _store.Load()!.Single();
         Assert.Equal(("Baru", "-dx12", TimeSpan.FromHours(3)), (saved.Name, saved.Arguments, saved.Playtime));
+        Assert.True(saved.AutoPlay);
     }
 
     [Fact]
@@ -156,10 +272,10 @@ public sealed class MainViewModelTests : IDisposable
     {
         var vm = Create(Installed());
         vm.SetBackground(@"C:\a.mp4");
-        Assert.Equal(@"C:\a.mp4", _store.Load().Single().BackgroundPath);
+        Assert.Equal(@"C:\a.mp4", _store.Load()!.Single().BackgroundPath);
         Assert.Equal(@"C:\a.mp4", vm.SelectedGame!.BackgroundPath);
         vm.SetBackground(null);
-        Assert.Null(_store.Load().Single().BackgroundPath);
+        Assert.Null(_store.Load()!.Single().BackgroundPath);
     }
 
     [Fact]
@@ -169,13 +285,13 @@ public sealed class MainViewModelTests : IDisposable
         var exe = vm.SelectedGame!.ExePath;
         Assert.Equal(exe, vm.SelectedGame.IconSource);
         vm.SetIcon(@"C:\logo.png");
-        Assert.Equal(@"C:\logo.png", _store.Load().Single().IconPath);
+        Assert.Equal(@"C:\logo.png", _store.Load()!.Single().IconPath);
         Assert.Equal(@"C:\logo.png", vm.SelectedGame.IconSource);
 
         var edited = vm.SelectedGame.Entry.Clone();
         edited.IconPath = null;
         vm.ApplySettings(vm.SelectedGame, edited);
-        Assert.Null(_store.Load().Single().IconPath);
+        Assert.Null(_store.Load()!.Single().IconPath);
         Assert.Equal(exe, vm.SelectedGame.IconSource);
     }
 
@@ -185,11 +301,11 @@ public sealed class MainViewModelTests : IDisposable
         var game = Installed();
         game.Playtime = TimeSpan.FromHours(5);
         var past = new PastPlay(TimeSpan.FromHours(80), T0.AddDays(-1));
-        MainViewModel Open() => new(_store, new GameDetector([], (_, _) => null), new GameRunner(_ => null, _ => false), _ => null, () => null, _ => true, history: _ => past);
+        MainViewModel Open() => new(_store, new GameDetector([], (_, _) => null), new GameRunner(_ => null, _ => false), _ => null, () => null, _ => true, history: () => _ => past);
 
         _store.Save([game]);
         Assert.Equal(TimeSpan.FromHours(80), Open().Games[0].Entry.Playtime);
-        Assert.Equal(T0.AddDays(-1), _store.Load()[0].LastPlayed);
+        Assert.Equal(T0.AddDays(-1), _store.Load()![0].LastPlayed);
         Assert.Equal(TimeSpan.FromHours(80), Open().Games[0].Entry.Playtime);
         past = new PastPlay(TimeSpan.FromHours(1), T0.AddDays(-9));
         var entry = Open().Games[0].Entry;
@@ -206,7 +322,7 @@ public sealed class MainViewModelTests : IDisposable
         edited.Playtime = TimeSpan.FromHours(300);
         vm.ApplySettings(game, edited);
         Assert.Equal(TimeSpan.FromMinutes(7), game.Entry.Playtime);
-        Assert.Equal(TimeSpan.FromMinutes(7), _store.Load().Single().Playtime);
+        Assert.Equal(TimeSpan.FromMinutes(7), _store.Load()!.Single().Playtime);
     }
 
     [Fact]
@@ -240,7 +356,7 @@ public sealed class MainViewModelTests : IDisposable
         vm.Refresh(T0.AddSeconds(10));
         _running.Clear();
         vm.Refresh(T0.AddSeconds(15));
-        Assert.Equal(TimeSpan.FromSeconds(5), _store.Load().Single().Playtime);
+        Assert.Equal(TimeSpan.FromSeconds(5), _store.Load()!.Single().Playtime);
     }
 
     [Theory]

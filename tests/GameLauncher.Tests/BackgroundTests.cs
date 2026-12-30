@@ -1,3 +1,6 @@
+using System.Windows.Media;
+using System.Windows.Controls;
+using System.Windows;
 using System.IO;
 using System.Windows.Media.Imaging;
 using GameLauncher.Views;
@@ -27,6 +30,28 @@ public class BackgroundTests
     [InlineData(true, false, false, true)]
     public void ShouldPause_OnlyWhenNotLookedAt(bool minimized, bool active, bool gameRunning, bool expected) =>
         Assert.Equal(expected, BackgroundView.ShouldPause(minimized, active, gameRunning));
+
+    [Theory]
+    [InlineData(1920, 620, 298)]  // banner Steam: utuh, sisanya gelap
+    [InlineData(600, 900, 1386)]  // potret: penuh, bawahnya yang terpotong
+    public void Image_KeepsFullWidth(int width, int height, double expectedHeight)
+    {
+        using var t = new TempDir();
+        var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Gray8, null, new byte[width * height], width)) } };
+        using (var file = File.Create(t.At("a.png"))) png.Save(file);
+        var shown = default(Size);
+        var ui = new Thread(() =>
+        {
+            var view = new BackgroundView { Source = t.At("a.png") };
+            view.Measure(new Size(924, 720));
+            view.Arrange(new Rect(0, 0, 924, 720));
+            shown = ((StackPanel)view.Children[0]).Children[0].RenderSize;
+        });
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        ui.Join();
+        Assert.Equal((924, expectedHeight), (Math.Round(shown.Width), Math.Round(shown.Height)));
+    }
 
     // Palet: 0 merah, 1 hijau, 2 biru, 3 transparan
     [Fact]

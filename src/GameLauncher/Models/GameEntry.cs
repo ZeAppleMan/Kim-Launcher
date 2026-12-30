@@ -1,4 +1,5 @@
 using System.IO;
+using GameLauncher.Services;
 
 namespace GameLauncher.Models;
 
@@ -24,8 +25,19 @@ public sealed class GameEntry
     /// <summary>Logo pilihan user; null berarti memakai ikon dari exe.</summary>
     public string? IconPath { get; set; }
     public LaunchMode Mode { get; set; }
+
+    /// <summary>Klik tombol Play di launcher resmi secara otomatis.</summary>
+    public bool AutoPlay { get; set; }
+
+    /// <summary>Nomor game di Steam, disimpan saat foldernya dipindah keluar dari steamapps.</summary>
+    public string? SteamAppId { get; set; }
     public TimeSpan Playtime { get; set; }
     public DateTimeOffset? LastPlayed { get; set; }
+
+    /// <summary>Proses launcher resmi. Launcher pilihan user belum punya daftar, jadi nama file-nya yang dipakai.</summary>
+    public string[] LauncherProcesses() => LauncherProcessNames.Length > 0 || LauncherPath is null
+        ? LauncherProcessNames
+        : [Path.GetFileNameWithoutExtension(LauncherPath)];
 
     public GameEntry Clone() => (GameEntry)MemberwiseClone();
 
@@ -35,7 +47,7 @@ public sealed class GameEntry
         var folder = Path.GetDirectoryName(path)!;
         var insideRoot = RootPath.Length > 0 && path.StartsWith(
             Path.TrimEndingDirectorySeparator(RootPath) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-        if (!insideRoot) RootPath = folder;
+        if (!insideRoot) (RootPath, SteamAppId) = (folder, null);
         if (ProcessName.Length == 0 || ProcessName == Path.GetFileNameWithoutExtension(ExePath))
             ProcessName = Path.GetFileNameWithoutExtension(path);
         ExePath = path;
@@ -45,6 +57,8 @@ public sealed class GameEntry
     public void MoveRoot(string from, string to)
     {
         if (!string.Equals(Path.TrimEndingDirectorySeparator(RootPath), from, StringComparison.OrdinalIgnoreCase)) return;
+        // Tanpa folder penghubung, Steam menganggap game-nya hilang dan menawarkan pasang ulang.
+        SteamAppId = Directory.Exists(from) ? SteamGame.AppId(this) : null;
         ExePath = Path.Combine(to, Path.GetRelativePath(RootPath, ExePath));
         RootPath = to;
     }

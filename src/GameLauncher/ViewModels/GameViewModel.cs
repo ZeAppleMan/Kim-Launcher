@@ -7,21 +7,27 @@ namespace GameLauncher.ViewModels;
 
 public enum GameState { Ready, Running, NotFound }
 
-public sealed class GameViewModel(GameEntry entry) : ViewModelBase
+public sealed class GameViewModel(GameEntry entry, Func<GameEntry, string?>? findArt = null) : ViewModelBase
 {
     public GameEntry Entry { get; } = entry;
     public string Name => Entry.Name;
     public string ExePath => Entry.ExePath;
-    public string? BackgroundPath => Entry.BackgroundPath;
     public string IconSource => Entry.IconPath ?? Entry.ExePath;
+
+    /// <summary>Pilihan user; kalau belum ada, gambar yang ditemukan otomatis.</summary>
+    public string? BackgroundPath => Entry.BackgroundPath ?? findArt?.Invoke(Entry);
     public GameState State { get; private set; }
     private bool _exeExists;
+
+    /// <summary>Launcher resmi yang dibuka Play sudah terbuka, jadi Play tidak perlu ditekan lagi.</summary>
+    public bool LauncherOpen { get; private set; }
 
     public string StatusText => State switch
     {
         GameState.Running => T("Sedang jalan"),
         GameState.NotFound when MissingDrive is { } drive => T("Drive {0} tidak terhubung", drive),
         GameState.NotFound => T("Belum ketemu"),
+        _ when LauncherOpen => T("Launcher resmi terbuka"),
         _ => T("Siap"),
     };
 
@@ -42,8 +48,9 @@ public sealed class GameViewModel(GameEntry entry) : ViewModelBase
         ? last.ToLocalTime().ToString(Current.Code == Default ? "d MMMM yyyy, HH.mm" : "d MMMM yyyy, HH:mm", Culture)
         : T("Belum pernah");
 
-    public void Update(bool running)
+    public void Update(bool running, bool launcherOpen = false)
     {
+        LauncherOpen = launcherOpen && Entry.Mode == LaunchMode.OfficialLauncher;
         var exeExisted = _exeExists;
         _exeExists = File.Exists(Entry.ExePath);
         // Launcher resmi yang ada belum berarti game-nya ada, misalnya kalau drive game dilepas.

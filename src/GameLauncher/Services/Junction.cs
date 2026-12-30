@@ -46,7 +46,7 @@ public static class Junction
     }
 
     public static bool SamePath(string? a, string? b) =>
-        a is not null && b is not null &&
+        !string.IsNullOrEmpty(a) && !string.IsNullOrEmpty(b) &&
         string.Equals(Normalize(a), Normalize(b), StringComparison.OrdinalIgnoreCase);
 
     private static string Normalize(string path) =>

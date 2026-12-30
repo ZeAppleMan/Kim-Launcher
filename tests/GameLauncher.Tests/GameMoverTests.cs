@@ -503,6 +503,21 @@ public sealed class GameMoverTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task Restore_FileInUse_KeepsLinkAndCanRetry(bool sameVolume)
+    {
+        var before = Snapshot(_source);
+        var record = await Move(sameVolume);
+        using (new FileStream(Path.Combine(record.Backup ?? _dest, "g.exe"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<IOException>(() => Mover(sameVolume).Restore(record));
+        Assert.True(Junction.SamePath(_dest, Junction.GetTarget(_source)));
+
+        Mover(sameVolume).Restore(record);
+        Assert.Equal(before, Snapshot(_source));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task RecoverSwap_RestoreAlreadyFinished_ClearsJournal(bool sameVolume)
     {
         var record = await Move(sameVolume);

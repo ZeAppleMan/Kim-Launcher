@@ -185,8 +185,17 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
         if (record.Stage != MoveStage.AwaitingConfirm || !IsRealFolder(origin))
             throw new InvalidOperationException(T("Salinan lama sudah tidak utuh, jadi tidak bisa dikembalikan."));
 
-        if (LinksToDestination(record)) Junction.Remove(record.Source);
-        Directory.Move(origin, record.Source);
+        var linked = LinksToDestination(record);
+        if (linked) Junction.Remove(record.Source);
+        try
+        {
+            Directory.Move(origin, record.Source);
+        }
+        catch
+        {
+            if (linked) Junction.Create(record.Source, record.Destination); // path lama harus tetap berfungsi
+            throw;
+        }
         if (record.SameVolume) RelinkDestination(record);
         journal.Clear();
     }
@@ -397,7 +406,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
         path.StartsWith(Path.TrimEndingDirectorySeparator(folder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Path asli setelah semua junction di sepanjang path diikuti.</summary>
-    private static string ResolveLinks(string path)
+    internal static string ResolveLinks(string path)
     {
         var parent = Path.GetDirectoryName(path);
         if (parent is null) return path;

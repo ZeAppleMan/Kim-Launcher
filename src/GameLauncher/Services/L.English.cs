@@ -30,6 +30,7 @@ public sealed partial class L
         ["Buka launcher resmi"] = "Open official launcher",
         ["Siap"] = "Ready",
         ["Sedang jalan"] = "Running",
+        ["Launcher resmi terbuka"] = "Official launcher open",
         ["Belum ketemu"] = "Not found",
         ["Drive {0} tidak terhubung"] = "Drive {0} not connected",
         ["Belum pernah dimainkan"] = "Never played",
@@ -40,6 +41,11 @@ public sealed partial class L
         ["launcher resmi"] = "the official launcher",
         ["Membuka {0}..."] = "Opening {0}...",
         ["File {0} tidak ditemukan. Cek lokasinya di Atur game."] = "Couldn't find the file for {0}. Check its location in Game settings.",
+        ["Tombol Play di launcher resmi tidak ketemu. Klik sendiri di sana, dan pastikan Kim Launcher jalan sebagai admin."] =
+            "Couldn't find the Play button in the official launcher. Click it there yourself, and make sure Kim Launcher is running as admin.",
+        ["Play di launcher resmi sudah diklik, tapi game belum kebuka. Cek launcher resminya."] =
+            "Play was clicked in the official launcher, but the game hasn't opened yet. Check the official launcher.",
+        ["Daftar game rusak dan dibuat ulang. File lamanya disimpan di {0}"] = "The game list was damaged and has been recreated. The old file is kept at {0}",
         ["Windows gagal membuka {0}."] = "Windows couldn't open {0}.",
         ["Pengaturan gagal disimpan: {0}"] = "Couldn't save settings: {0}",
         ["{0} tidak bisa ditampilkan Windows. Untuk video, coba MP4 (H.264)."] = "Windows can't show {0}. For video, try MP4 (H.264).",
@@ -79,6 +85,7 @@ public sealed partial class L
         ["Tombol Play membuka"] = "Play button opens",
         ["Game langsung"] = "The game directly",
         ["Launcher resmi"] = "Official launcher",
+        ["Klik tombol Play di launcher resmi secara otomatis"] = "Click Play in the official launcher automatically",
         ["Argumen launcher resmi"] = "Official launcher arguments",
         ["Background (foto, GIF, atau video)"] = "Background (photo, GIF, or video)",
         ["Pilih folder utama game"] = "Choose the game's main folder",

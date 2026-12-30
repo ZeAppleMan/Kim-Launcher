@@ -28,6 +28,12 @@ Jalankan `dist\KimLauncher.exe`. Kalau satu game ditemukan di beberapa lokasi, k
 
 Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi keduanya lewat launcher resmi.
 
+Tombol Play terkunci selama game jalan atau jendela launcher resminya terbuka. Launcher yang cuma ada di tray tidak menguncinya.
+
+Supaya tidak perlu klik dua kali, buka **Atur game** lalu centang **Klik tombol Play di launcher resmi secara otomatis**. Kim Launcher hanya mengeklik tombol bertulisan `Start Game` atau `Play`, sekali saja. Kalau launcher minta update atau login, kamu yang melanjutkannya. Fitur ini belum tentu diizinkan publisher, jadi risikonya kamu tanggung sendiri.
+
+Launcher resmi jalan sebagai admin, jadi klik otomatis hanya bekerja kalau Kim Launcher dibuka lewat klik kanan → **Run as administrator**. Selama itu, game yang dibuka dari Kim Launcher ikut jalan sebagai admin.
+
 | Tombol | Kegunaan |
 |---|---|
 | **Buka launcher resmi** | Update game. Kim Launcher tidak bisa mengunduh update sendiri. |
@@ -43,14 +49,18 @@ Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi
 
 Kim Launcher menghitung waktu main selama launcher ini terbuka. Saat dibuka, launcher juga membaca catatan yang sudah ada, lalu memakai angka terbesar supaya tidak terhitung dua kali:
 
-- **Steam:** total waktu main, untuk game yang dipasang lewat Steam.
+- **Steam:** total waktu main akun yang sedang login, untuk game yang dipasang lewat Steam. Dilewati kalau Steam tertutup.
 - **Windows (UserAssist):** lama jendela game aktif di layar. Catatan ini sering jauh di bawah waktu main sebenarnya.
 
 Waktu main tidak bisa diubah dari aplikasi, supaya angkanya selalu berasal dari catatan.
 
+Game Steam dibuka lewat Steam, jadi waktu mainnya juga tercatat di sana. Kalau Steam belum jalan, Steam ikut terbuka dulu.
+
 ### Background
 
-- Video diputar berulang tanpa suara. Format paling aman adalah MP4 (H.264); format lain tergantung codec di Windows.
+- Game Steam dan Silver Palace otomatis memakai gambar yang sudah disimpan launcher-nya di PC. Gambar pilihanmu selalu menang; **Hapus** di **Atur game** mengembalikannya ke otomatis.
+- Lebar foto dan GIF selalu tampil utuh. Kalau gambarnya lebih lebar dari jendela, bagian bawahnya memudar ke warna gelap.
+- Video diputar berulang tanpa suara. Format paling aman adalah MP4 (H.264); format lain tergantung codec di Windows. Untuk ukuran besar, MP4 lebih ringan daripada GIF.
 - GIF dan video berhenti saat jendela diminimalkan, atau saat ada game yang jalan dan kamu tidak sedang di jendela Kim Launcher.
 - File dipakai dari lokasi aslinya, jadi jangan dipindah atau dihapus.
 

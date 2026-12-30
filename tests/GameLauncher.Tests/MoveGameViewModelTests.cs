@@ -76,7 +76,7 @@ public sealed class MoveGameViewModelTests : IDisposable
     public async Task Success_UpdatesRootAndExePathAndSaves()
     {
         var (main, move) = await Moved();
-        var saved = _store.Load().Single();
+        var saved = _store.Load()!.Single();
         Assert.Equal(Dest, saved.RootPath);
         Assert.Equal(_t.At(@"H\Game\bin\g.exe"), saved.ExePath);
         Assert.Equal(MoveState.AwaitingConfirm, move.State);
@@ -89,7 +89,7 @@ public sealed class MoveGameViewModelTests : IDisposable
     {
         var (main, move) = await Moved();
         await move.RestoreAsync();
-        var saved = _store.Load().Single();
+        var saved = _store.Load()!.Single();
         Assert.Equal(_t.At(@"E\Game"), saved.RootPath);
         Assert.Equal(_t.At(@"E\Game\bin\g.exe"), saved.ExePath);
         Assert.Equal(MoveState.Done, move.State);
@@ -104,7 +104,7 @@ public sealed class MoveGameViewModelTests : IDisposable
         _running.Add("g");
         await move.RestoreAsync();
         Assert.Equal(MoveState.AwaitingConfirm, move.State);
-        Assert.Equal(Dest, _store.Load().Single().RootPath);
+        Assert.Equal(Dest, _store.Load()!.Single().RootPath);
         Assert.NotNull(move.Message);
     }
 
@@ -114,7 +114,7 @@ public sealed class MoveGameViewModelTests : IDisposable
         var (_, move) = await Moved();
         Directory.Move(_t.At(@"E\Game.launcher-backup"), _t.At("hilang"));
         await move.RestoreAsync();
-        Assert.Equal(Dest, _store.Load().Single().RootPath);
+        Assert.Equal(Dest, _store.Load()!.Single().RootPath);
         Assert.NotNull(move.Message);
     }
 
@@ -153,7 +153,7 @@ public sealed class MoveGameViewModelTests : IDisposable
         move.CancelCommand.Execute(null);
         await moving;
         Assert.Equal(MoveState.Choosing, move.State);
-        Assert.Equal(_t.At(@"E\Game"), _store.Load().Single().RootPath);
+        Assert.Equal(_t.At(@"E\Game"), _store.Load()!.Single().RootPath);
         Assert.False(Directory.Exists(Dest));
     }
 
@@ -167,7 +167,7 @@ public sealed class MoveGameViewModelTests : IDisposable
         Assert.Equal(MoveState.Interrupted, move.State);
         await move.ResumeAsync();
         Assert.Equal(MoveState.AwaitingConfirm, move.State);
-        Assert.Equal(Dest, _store.Load().Single().RootPath);
+        Assert.Equal(Dest, _store.Load()!.Single().RootPath);
     }
 
     [Fact]
@@ -190,7 +190,7 @@ public sealed class MoveGameViewModelTests : IDisposable
         var main = Main();
 
         Assert.Equal(MoveState.AwaitingConfirm, main.ActiveMove!.State);
-        Assert.Equal(_t.At(@"H\Game\bin\g.exe"), _store.Load().Single().ExePath);
+        Assert.Equal(_t.At(@"H\Game\bin\g.exe"), _store.Load()!.Single().ExePath);
     }
 
     [Fact]

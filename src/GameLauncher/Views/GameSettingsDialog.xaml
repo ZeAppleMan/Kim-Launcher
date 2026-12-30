@@ -36,6 +36,8 @@
                 <TextBlock Text="{v:T 'Tombol Play membuka'}" Style="{StaticResource FieldLabel}" />
                 <RadioButton x:Name="Direct" GroupName="Mode" Content="{v:T 'Game langsung'}" />
                 <RadioButton x:Name="Official" GroupName="Mode" Content="{v:T 'Launcher resmi'}" />
+                <CheckBox Content="{v:T 'Klik tombol Play di launcher resmi secara otomatis'}" Margin="0,8,0,0" IsChecked="{Binding AutoPlay}"
+                          Foreground="{StaticResource Text}" IsEnabled="{Binding IsChecked, ElementName=Official}" />
 
                 <TextBlock Text="{v:T 'Launcher resmi'}" Style="{StaticResource FieldLabel}" />
                 <DockPanel>

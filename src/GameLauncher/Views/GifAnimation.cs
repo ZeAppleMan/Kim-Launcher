@@ -1,4 +1,5 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,7 +15,8 @@ public sealed class GifAnimation
     private readonly BitmapDecoder _decoder;
     private readonly byte[] _canvas;
     private readonly int _stride;
-    private byte[]? _saved;
+    private readonly byte[] _saved;
+    private byte[] _pixels = [];
     private Int32Rect _last;
     private int _lastDisposal, _next;
 
@@ -27,6 +29,7 @@ public sealed class GifAnimation
         Image = new WriteableBitmap(width, height, 96, 96, PixelFormats.Pbgra32, null);
         _stride = width * 4;
         _canvas = new byte[_stride * height];
+        _saved = new byte[_canvas.Length];
     }
 
     public WriteableBitmap Image { get; }
@@ -37,12 +40,12 @@ public sealed class GifAnimation
     {
         if (_next == 0) Array.Clear(_canvas);
         else if (_lastDisposal == 2) ClearLast();
-        else if (_lastDisposal == 3) _saved!.CopyTo(_canvas, 0);
+        else if (_lastDisposal == 3) _saved.CopyTo(_canvas, 0);
 
         var frame = _decoder.Frames[_next];
         var metadata = frame.Metadata as BitmapMetadata;
         _lastDisposal = Query(metadata, "/grctlext/Disposal", 0);
-        if (_lastDisposal == 3) _saved = (byte[])_canvas.Clone();
+        if (_lastDisposal == 3) _canvas.CopyTo(_saved, 0);
         Draw(frame, Query(metadata, "/imgdesc/Left", 0), Query(metadata, "/imgdesc/Top", 0));
         Image.WritePixels(new Int32Rect(0, 0, Image.PixelWidth, Image.PixelHeight), _canvas, _stride, 0);
 
@@ -59,13 +62,14 @@ public sealed class GifAnimation
         if (_last.Width == 0 || _last.Height == 0) return;
 
         var stride = frame.PixelWidth * 4;
-        var pixels = new byte[stride * frame.PixelHeight];
-        new FormatConvertedBitmap(frame, PixelFormats.Pbgra32, null, 0).CopyPixels(pixels, stride, 0);
+        if (_pixels.Length < stride * frame.PixelHeight) _pixels = new byte[stride * frame.PixelHeight];
+        new FormatConvertedBitmap(frame, PixelFormats.Pbgra32, null, 0).CopyPixels(_pixels, stride, 0);
         for (var y = 0; y < height; y++)
-        for (var x = 0; x < width; x++)
         {
-            var from = y * stride + x * 4;
-            if (pixels[from + 3] != 0) pixels.AsSpan(from, 4).CopyTo(_canvas.AsSpan((top + y) * _stride + (left + x) * 4));
+            var from = MemoryMarshal.Cast<byte, uint>(_pixels.AsSpan(y * stride, width * 4));
+            var to = MemoryMarshal.Cast<byte, uint>(_canvas.AsSpan((top + y) * _stride + left * 4, width * 4));
+            for (var x = 0; x < width; x++)
+                if (from[x] >> 24 != 0) to[x] = from[x]; // byte teratas adalah alpha
         }
     }
 
