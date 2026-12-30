@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.Services;
 
@@ -30,7 +31,7 @@ public sealed class MoveJournal(string directory)
         catch (JsonException)
         {
             File.Move(_path, $"{_path}.corrupt-{DateTime.Now:yyyyMMdd-HHmmssfff}");
-            throw new IOException("Catatan pemindahan game rusak. Kalau tadi ada game yang sedang dipindah, cek folder lamanya dan folder berakhiran .launcher-backup di sebelahnya sebelum menghapus apa pun.");
+            throw new IOException(T("Catatan pemindahan game rusak. Kalau tadi ada game yang sedang dipindah, cek folder lamanya dan folder berakhiran .launcher-backup di sebelahnya sebelum menghapus apa pun."));
         }
     }
 

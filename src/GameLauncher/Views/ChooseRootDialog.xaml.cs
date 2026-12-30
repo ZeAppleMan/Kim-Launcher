@@ -1,5 +1,6 @@
 using System.Windows;
 using GameLauncher.Services;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.Views;
 
@@ -9,7 +10,7 @@ public partial class ChooseRootDialog : Window
     {
         InitializeComponent();
         DarkTitleBar.Apply(this);
-        Heading.Text = $"{game.Template.Name} ada di {game.Roots.Count} lokasi";
+        Heading.Text = T("{0} ada di {1} lokasi", game.Template.Name, game.Roots.Count);
         Roots.ItemsSource = game.Roots;
         Roots.SelectedIndex = 0;
     }

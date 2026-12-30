@@ -50,7 +50,7 @@ Registry (HKCU):
 
 **R9 Privasi.** App tidak membaca atau menyimpan password, token, atau sesi. Tidak ada akses internet.
 
-**R10 Tampilan.** Tema gelap, sidebar daftar game, area utama dengan background, dan tombol Play besar. Teks bahasa Indonesia. Artwork publisher tidak masuk repo.
+**R10 Tampilan.** Tema gelap, sidebar daftar game, area utama dengan background, dan tombol Play besar. Teks bahasa Indonesia dan English, bisa diganti tanpa restart dan tersimpan. Title bar dibuat sendiri supaya background penuh sampai atas; tindakan game ada di menu ⋯ di sebelah Play. Artwork publisher tidak masuk repo.
 
 ## Risiko
 - **Buka langsung belum terbukti** untuk ketiga game. Endfield atau Silver Palace mungkin butuh argumen dari launcher resminya. Dites di Task 3, sebelum UI dibuat. Kalau ditolak, default game itu jadi launcher resmi.

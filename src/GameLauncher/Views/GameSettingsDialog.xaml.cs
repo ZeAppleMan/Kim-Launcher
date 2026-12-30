@@ -1,6 +1,7 @@
 using System.Windows;
 using GameLauncher.Models;
 using Microsoft.Win32;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.Views;
 
@@ -27,7 +28,7 @@ public partial class GameSettingsDialog : Window
 
     private void PickRoot(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Pilih folder utama game" };
+        var dialog = new OpenFolderDialog { Title = T("Pilih folder utama game") };
         if (dialog.ShowDialog(this) == true) Change(() => Edited.RootPath = dialog.FolderName);
     }
 
@@ -50,8 +51,8 @@ public partial class GameSettingsDialog : Window
         Edited.ProcessName = Edited.ProcessName.Trim();
         if (Edited.ProcessName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) Edited.ProcessName = Edited.ProcessName[..^4];
         Edited.Mode = Official.IsChecked == true ? LaunchMode.OfficialLauncher : LaunchMode.Direct;
-        Problem.Text = Edited.Name.Length == 0 ? "Nama tidak boleh kosong."
-            : Edited is { Mode: LaunchMode.OfficialLauncher, LauncherPath: null } ? "Pilih dulu file launcher resminya."
+        Problem.Text = Edited.Name.Length == 0 ? T("Nama tidak boleh kosong.")
+            : Edited is { Mode: LaunchMode.OfficialLauncher, LauncherPath: null } ? T("Pilih dulu file launcher resminya.")
             : "";
         if (Problem.Text.Length == 0) DialogResult = true;
     }

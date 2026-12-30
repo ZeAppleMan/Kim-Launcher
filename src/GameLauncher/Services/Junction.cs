@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.Services;
 
@@ -8,7 +9,7 @@ public static class Junction
 {
     public static void Create(string link, string target)
     {
-        if (Path.Exists(link)) throw new IOException($"Sudah ada folder atau file di {link}");
+        if (Path.Exists(link)) throw new IOException(T("Sudah ada folder atau file di {0}", link));
 
         var info = new ProcessStartInfo("cmd.exe")
         {
@@ -27,7 +28,7 @@ public static class Junction
         }
 
         if (!SamePath(GetTarget(link), target))
-            throw new IOException($"Gagal membuat folder penghubung dari {link} ke {target}");
+            throw new IOException(T("Gagal membuat folder penghubung dari {0} ke {1}", link, target));
     }
 
     public static bool IsJunction(string path) => GetTarget(path) is not null;
@@ -40,7 +41,7 @@ public static class Junction
 
     public static void Remove(string link)
     {
-        if (!IsJunction(link)) throw new IOException($"{link} bukan folder penghubung");
+        if (!IsJunction(link)) throw new IOException(T("{0} bukan folder penghubung", link));
         Directory.Delete(link, recursive: false);
     }
 

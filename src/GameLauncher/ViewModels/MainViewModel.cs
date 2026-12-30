@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using GameLauncher.Models;
 using GameLauncher.Services;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.ViewModels;
 
@@ -93,7 +94,7 @@ public sealed class MainViewModel : ViewModelBase
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Message = $"Pengaturan gagal disimpan: {e.Message}";
+            Message = T("Pengaturan gagal disimpan: {0}", e.Message);
         }
     }
 
@@ -127,6 +128,13 @@ public sealed class MainViewModel : ViewModelBase
         if (_mover is null || SelectedGame is not { } game) return null;
         SetActiveMove(new MoveGameViewModel(_mover, game.Entry, () => IsBusy(game.Entry), Save));
         return ActiveMove;
+    }
+
+    public void LanguageChanged()
+    {
+        Message = null; // pesan lama masih dalam bahasa sebelumnya
+        foreach (var game in Games) game.EntryChanged();
+        ActiveMove?.LanguageChanged();
     }
 
     private void RecoverMove()
@@ -170,18 +178,18 @@ public sealed class MainViewModel : ViewModelBase
         var game = SelectedGame!;
         var result = _runner.Launch(game.Entry);
         if (result == LaunchResult.Started) _launchBlockedUntil = _now + LaunchGrace;
-        Show(result, game.Entry.Mode == LaunchMode.OfficialLauncher ? "launcher resmi" : game.Name);
+        Show(result, game.Entry.Mode == LaunchMode.OfficialLauncher ? T("launcher resmi") : game.Name);
     }
 
-    private void OpenLauncher() => Show(_runner.OpenLauncher(SelectedGame!.Entry), "launcher resmi");
+    private void OpenLauncher() => Show(_runner.OpenLauncher(SelectedGame!.Entry), T("launcher resmi"));
 
     private void Show(LaunchResult result, string what)
     {
         Message = result switch
         {
-            LaunchResult.Started => $"Membuka {what}...",
-            LaunchResult.NotFound => $"File {what} tidak ditemukan. Cek lokasinya di Atur game.",
-            LaunchResult.Failed => $"Windows gagal membuka {what}.",
+            LaunchResult.Started => T("Membuka {0}...", what),
+            LaunchResult.NotFound => T("File {0} tidak ditemukan. Cek lokasinya di Atur game.", what),
+            LaunchResult.Failed => T("Windows gagal membuka {0}.", what),
             _ => null,
         };
         Requery();

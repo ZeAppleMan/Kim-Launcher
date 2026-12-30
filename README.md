@@ -14,6 +14,7 @@ Genshin Impact, Arknights: Endfield, dan Silver Palace dicari otomatis. Game lai
 - Pindahkan folder game ke drive lain tanpa install ulang.
 - Pasang foto, GIF, atau video sebagai background tiap game.
 - Catat waktu main dan kapan terakhir dimainkan.
+- Tampilan bahasa Indonesia dan English.
 
 ## Memakai
 
@@ -30,11 +31,12 @@ Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi
 | Tombol | Kegunaan |
 |---|---|
 | **Buka launcher resmi** | Update game. Kim Launcher tidak bisa mengunduh update sendiri. |
-| **Ganti background** | Pilih foto, GIF, atau video |
-| **Pindahkan** | Pindahkan folder game |
-| **Atur game** | Ubah lokasi, argumen, background, atau cara Play membuka game |
+| **⋯** → **Ganti background** | Pilih foto, GIF, atau video |
+| **⋯** → **Pindahkan folder game** | Pindahkan game ke folder atau drive lain |
+| **⋯** → **Atur game** | Ubah lokasi, argumen, background, atau cara Play membuka game |
+| **⋯** → **Hapus dari daftar** | Hapus dari daftar saja. File game tidak ikut terhapus. |
 | **Tambah game** | Tambahkan file `.exe` apa pun |
-| **Hapus dari daftar** | Hapus dari daftar saja. File game tidak ikut terhapus. |
+| **🌐** di kanan atas | Ganti bahasa: Indonesia atau English |
 
 Waktu main hanya dihitung selama Kim Launcher terbuka.
 
@@ -46,7 +48,7 @@ Waktu main hanya dihitung selama Kim Launcher terbuka.
 
 ## Memindahkan folder game
 
-1. Tutup game dan launcher resminya, lalu klik **Pindahkan** dan pilih folder tujuan.
+1. Tutup game dan launcher resminya, lalu buka **⋯** → **Pindahkan folder game** dan pilih folder tujuan.
 2. Tunggu sampai selesai. Kalau pindah ke drive lain, setiap file disalin lalu dibandingkan dengan aslinya.
 3. Coba mainkan game dari lokasi baru.
 4. Klik **Lihat**, lalu **Hapus salinan lama** kalau sudah lancar, atau **Kembalikan** kalau bermasalah.
@@ -69,5 +71,9 @@ Butuh .NET 9 SDK.
 dotnet test
 dotnet publish src/GameLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 ```
+
+### Menambah bahasa
+
+Teks Indonesia di kode menjadi kunci terjemahan. Salin `Services/L.English.cs`, terjemahkan nilainya, lalu daftarkan di `Services/L.cs`. Tes akan gagal kalau ada kamus yang belum lengkap.
 
 Kim Launcher adalah proyek pribadi dan tidak berafiliasi dengan publisher game mana pun.

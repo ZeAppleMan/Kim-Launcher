@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using GameLauncher.Services;
 
 namespace GameLauncher.Views;
 
@@ -15,8 +16,8 @@ public sealed class BackgroundView : Grid
 {
     private const string Images = "*.png;*.jpg;*.jpeg;*.bmp;*.webp;*.tif;*.tiff";
     private const string Videos = "*.mp4;*.m4v;*.mov;*.webm;*.mkv;*.wmv;*.avi";
-    public const string FileFilter =
-        $"Foto, GIF, dan video|{Images};*.gif;{Videos}|Foto|{Images}|GIF|*.gif|Video|{Videos}";
+    public static string FileFilter =>
+        $"{L.T("Foto, GIF, dan video")}|{Images};*.gif;{Videos}|{L.T("Foto")}|{Images}|GIF|*.gif|Video|{Videos}";
 
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(nameof(Source), typeof(string),
         typeof(BackgroundView), new PropertyMetadata(null, (view, _) => ((BackgroundView)view).Open()));

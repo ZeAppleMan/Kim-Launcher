@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using GameLauncher.Models;
 using GameLauncher.Services;
+using static GameLauncher.Services.L;
 
 namespace GameLauncher.ViewModels;
 
@@ -10,7 +11,6 @@ public enum MoveState { Choosing, Working, Interrupted, AwaitingConfirm, Stuck, 
 
 public sealed class MoveGameViewModel : ViewModelBase
 {
-    private static readonly CultureInfo Indonesian = CultureInfo.GetCultureInfo("id-ID");
     private readonly GameMover _mover;
     private readonly GameEntry? _game;
     private readonly Func<bool> _isBusy;
@@ -46,6 +46,8 @@ public sealed class MoveGameViewModel : ViewModelBase
 
     public GameEntry? Game => _game;
     public string Name => _game?.Name ?? "Game";
+    public void LanguageChanged() => Notify("");
+    public string Heading => T("Pindahkan {0}", Name);
     public string Source => _record?.Source ?? _game?.RootPath ?? "";
     public string? Destination => _record?.Destination ?? Plan?.Destination;
     public string? Backup => _record?.Backup;
@@ -76,29 +78,29 @@ public sealed class MoveGameViewModel : ViewModelBase
 
     public string? Message { get => _message; private set => Set(ref _message, value); }
     public double Percent => Progress is { TotalBytes: > 0 } p ? 100.0 * p.DoneBytes / p.TotalBytes : 0;
-    public string ProgressText => Progress is { } p ? $"{p.Phase}: {Size(p.DoneBytes)} dari {Size(p.TotalBytes)}" : "Menyiapkan...";
-    public string? SizeText => Plan is { Error: null } p ? $"{Size(p.Bytes)}, sisa ruang di tujuan {Size(p.FreeBytes)}" : null;
+    public string ProgressText => Progress is { } p ? T("{0}: {1} dari {2}", p.Phase, Size(p.DoneBytes), Size(p.TotalBytes)) : T("Menyiapkan...");
+    public string? SizeText => Plan is { Error: null } p ? T("{0}, sisa ruang di tujuan {1}", Size(p.Bytes), Size(p.FreeBytes)) : null;
 
     public string? Warning => Plan is { Error: null, Linked: false }
-        ? "Drive asal bukan NTFS, jadi path lama tidak bisa dihubungkan. Setelah pindah, launcher resmi harus diarahkan ke lokasi baru lewat pengaturannya."
+        ? T("Drive asal bukan NTFS, jadi path lama tidak bisa dihubungkan. Setelah pindah, launcher resmi harus diarahkan ke lokasi baru lewat pengaturannya.")
         : null;
 
     /// <summary>Kalimat untuk banner di jendela utama.</summary>
     public string Summary => State switch
     {
-        MoveState.Working => $"Memindahkan {Name}. {ProgressText}",
-        MoveState.Interrupted => $"Pemindahan {Name} terputus.",
-        MoveState.AwaitingConfirm when _record?.Stage == MoveStage.DeletingBackup => $"Salinan lama {Name} belum selesai dihapus.",
-        MoveState.AwaitingConfirm => $"{Name} sudah dipindah. Coba mainkan dulu sebelum menyelesaikannya.",
+        MoveState.Working => T("Memindahkan {0}. {1}", Name, ProgressText),
+        MoveState.Interrupted => T("Pemindahan {0} terputus.", Name),
+        MoveState.AwaitingConfirm when _record?.Stage == MoveStage.DeletingBackup => T("Salinan lama {0} belum selesai dihapus.", Name),
+        MoveState.AwaitingConfirm => T("{0} sudah dipindah. Coba mainkan dulu sebelum menyelesaikannya.", Name),
         MoveState.Stuck when Directory.Exists(_record?.Backup) =>
-            $"Pemindahan {Name} terputus. Game yang asli aman di {_record!.Backup}, tapi folder lamanya sudah terisi file lain.",
+            T("Pemindahan {0} terputus. Game yang asli aman di {1}, tapi folder lamanya sudah terisi file lain.", Name, _record!.Backup),
         MoveState.Stuck when Directory.Exists(_record?.Destination) =>
-            $"Pemindahan {Name} terputus. Game ada di {_record!.Destination}, tapi folder lamanya sudah terisi file lain.",
-        MoveState.Stuck => $"Folder {Name} tidak terlihat. Sambungkan lagi drive-nya, lalu buka ulang launcher.",
+            T("Pemindahan {0} terputus. Game ada di {1}, tapi folder lamanya sudah terisi file lain.", Name, _record!.Destination),
+        MoveState.Stuck => T("Folder {0} tidak terlihat. Sambungkan lagi drive-nya, lalu buka ulang launcher.", Name),
         _ => "",
     };
 
-    public string FinishText => _record?.Backup is null ? "Selesai" : "Hapus salinan lama";
+    public string FinishText => _record?.Backup is null ? T("Selesai") : T("Hapus salinan lama");
 
     public async Task ChooseDestinationAsync(string parent)
     {
@@ -125,25 +127,25 @@ public sealed class MoveGameViewModel : ViewModelBase
 
     public Task ResumeAsync() => !ResumeCommand.CanExecute(null) ? Task.CompletedTask : TransferAsync(async (progress, ct) =>
     {
-        if (_isBusy()) throw new InvalidOperationException("Tutup dulu game dan launcher resminya.");
+        if (_isBusy()) throw new InvalidOperationException(T("Tutup dulu game dan launcher resminya."));
         return await _mover.ResumeAsync(_record!, progress, ct, _isBusy);
     });
 
     public async Task DiscardAsync()
     {
-        if (await TryAsync(() => _mover.Discard(_record!))) Finish("Pemindahan dibatalkan. Game tetap di lokasi lama.");
+        if (await TryAsync(() => _mover.Discard(_record!))) Finish(T("Pemindahan dibatalkan. Game tetap di lokasi lama."));
     }
 
     public async Task DeleteBackupAsync()
     {
-        if (await TryAsync(() => _mover.DeleteBackup(_record!))) Finish("Pemindahan selesai.");
+        if (await TryAsync(() => _mover.DeleteBackup(_record!))) Finish(T("Pemindahan selesai."));
     }
 
     public async Task RestoreAsync()
     {
         if (_isBusy())
         {
-            Message = "Tutup dulu game dan launcher resminya.";
+            Message = T("Tutup dulu game dan launcher resminya.");
             return;
         }
         var record = _record!;
@@ -152,8 +154,8 @@ public sealed class MoveGameViewModel : ViewModelBase
         if (await TryAsync(() => _mover.Restore(record)))
         {
             Finish(record.SameVolume
-                ? "Game sudah kembali ke lokasi lama."
-                : $"Game sudah kembali ke lokasi lama. Salinan di {record.Destination} tidak dihapus; hapus sendiri kalau tidak diperlukan.");
+                ? T("Game sudah kembali ke lokasi lama.")
+                : T("Game sudah kembali ke lokasi lama. Salinan di {0} tidak dihapus; hapus sendiri kalau tidak diperlukan.", record.Destination));
             return;
         }
         MovePaths(record.Source, record.Destination);
@@ -168,8 +170,8 @@ public sealed class MoveGameViewModel : ViewModelBase
         var record = _record!;
         if (!await TryAsync(_mover.Forget)) return;
         var left = new[] { record.Source, record.Destination, record.Backup }.Where(Path.Exists);
-        Finish("Tidak ada yang dihapus. Folder yang tersisa:\n" + string.Join("\n", left) +
-            "\nCek lokasi game di Atur game.");
+        Finish(T("Tidak ada yang dihapus. Folder yang tersisa:\n") + string.Join("\n", left) +
+            T("\nCek lokasi game di Atur game."));
     }
 
     private async Task TransferAsync(Func<IProgress<MoveProgress>, CancellationToken, Task<MoveRecord?>> transfer)
@@ -186,7 +188,7 @@ public sealed class MoveGameViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            AfterFailure("Pemindahan dibatalkan. Game tetap di lokasi lama.");
+            AfterFailure(T("Pemindahan dibatalkan. Game tetap di lokasi lama."));
         }
         catch (Exception e) when (GameMover.IsExpected(e))
         {
@@ -264,10 +266,10 @@ public sealed class MoveGameViewModel : ViewModelBase
     }
 
     private static string Describe(Exception e) => e is UnauthorizedAccessException
-        ? $"Windows menolak akses ke folder ini. Tutup launcher, lalu klik kanan dan pilih Run as administrator. ({e.Message})"
+        ? T("Windows menolak akses ke folder ini. Tutup launcher, lalu klik kanan dan pilih Run as administrator. ({0})", e.Message)
         : e.Message;
 
     private static string Size(long bytes) => bytes >= 1L << 30
-        ? string.Format(Indonesian, "{0:N1} GB", bytes / (double)(1L << 30))
-        : string.Format(Indonesian, "{0:N0} MB", bytes / (double)(1L << 20));
+        ? string.Format(Culture, "{0:N1} GB", bytes / (double)(1L << 30))
+        : string.Format(Culture, "{0:N0} MB", bytes / (double)(1L << 20));
 }
