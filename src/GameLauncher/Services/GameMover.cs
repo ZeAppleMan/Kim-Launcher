@@ -5,7 +5,8 @@ using GameLauncher.Models;
 namespace GameLauncher.Services;
 
 /// <param name="Error">Alasan ditolak untuk ditampilkan ke user, atau null kalau boleh dipindah.</param>
-public sealed record MovePlan(string Source, string Destination, long Bytes, long FreeBytes, bool SameVolume, string? Error);
+/// <param name="Linked">false kalau path lama tidak akan berfungsi lagi, jadi launcher resmi harus diarahkan manual.</param>
+public sealed record MovePlan(string Source, string Destination, long Bytes, long FreeBytes, bool SameVolume, string? Error, bool Linked = true);
 public sealed record MoveProgress(string Phase, long DoneBytes, long TotalBytes);
 public sealed record DriveFacts(long FreeBytes, string Format);
 
@@ -19,6 +20,9 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
     private const string BackupSuffix = ".launcher-backup";
     private const long SpareBytes = 1L << 30;
     private const int BufferSize = 1 << 20;
+
+    /// <summary>exFAT membulatkan waktu file.</summary>
+    private static readonly TimeSpan TimeStampTolerance = TimeSpan.FromSeconds(2);
 
     private readonly Func<string, string, bool> _sameVolume = sameVolume ?? ((a, b) =>
         string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase));
@@ -56,7 +60,8 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
             if (!same && Path.Exists(source + BackupSuffix)) return Reject($"Masih ada cadangan lama di {source + BackupSuffix}.");
 
             var facts = _driveFacts(destination);
-            if (!IsNtfs(facts) || !IsNtfs(_driveFacts(source))) return Reject("Drive asal dan tujuan harus berformat NTFS.");
+            if (facts.Format.Equals("FAT32", StringComparison.OrdinalIgnoreCase)) return Reject("Drive tujuan berformat FAT32, yang tidak bisa menyimpan file besar.");
+            plan = plan with { Linked = IsNtfs(_driveFacts(source)) }; // junction dibuat di drive asal
 
             var bytes = Scan(source).Files.Sum(f => f.Length);
             plan = plan with { Bytes = bytes, FreeBytes = facts.FreeBytes };
@@ -79,7 +84,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
 
             var record = new MoveRecord(game.Id, plan.Source, plan.Destination,
                 plan.SameVolume ? null : plan.Source + BackupSuffix, plan.SameVolume, MoveStage.Copying,
-                ReplacedLink: Junction.IsJunction(plan.Destination));
+                ReplacedLink: Junction.IsJunction(plan.Destination), Linked: plan.Linked);
             journal.Save(record);
             return Run(record, progress, ct);
         });
@@ -109,7 +114,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
         var record = journal.Load();
         if (record is not { Stage: MoveStage.Swapping }) return record;
 
-        if (LinksToDestination(record)) return SaveStage(record, MoveStage.AwaitingConfirm);
+        if (record.Linked && LinksToDestination(record)) return SaveStage(record, MoveStage.AwaitingConfirm);
         if (IsRealFolder(record.Source)) return SaveStage(record, MoveStage.Copying);
         if (record.Backup is not null && Directory.Exists(record.Backup))
         {
@@ -118,7 +123,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
         }
         if (record.SameVolume && IsRealFolder(record.Destination))
         {
-            Junction.Create(record.Source, record.Destination);
+            if (record.Linked) Junction.Create(record.Source, record.Destination);
             return SaveStage(record, MoveStage.AwaitingConfirm);
         }
         return record; // Misalnya drive sedang dilepas: jangan ubah apa pun.
@@ -128,7 +133,8 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
     public void DeleteBackup(MoveRecord record)
     {
         if (record.Stage is not (MoveStage.AwaitingConfirm or MoveStage.DeletingBackup)
-            || !IsRealFolder(record.Destination) || !LinksToDestination(record))
+            || !IsRealFolder(record.Destination)
+            || !(record.Linked ? LinksToDestination(record) : !Path.Exists(record.Source)))
             throw new InvalidOperationException("Lokasi baru game tidak ditemukan, jadi salinan lama tidak dihapus.");
 
         if (record.Backup is not null && Directory.Exists(record.Backup))
@@ -182,7 +188,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
         Directory.Move(record.Source, parked);
         try
         {
-            Junction.Create(record.Source, record.Destination);
+            if (record.Linked) Junction.Create(record.Source, record.Destination);
         }
         catch
         {
@@ -207,7 +213,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
             var target = new FileInfo(Path.Combine(record.Destination, Path.GetRelativePath(record.Source, file.FullName)));
             if (target.Exists)
             {
-                if (target.Length == file.Length && target.LastWriteTimeUtc == file.LastWriteTimeUtc)
+                if (target.Length == file.Length && (target.LastWriteTimeUtc - file.LastWriteTimeUtc).Duration() < TimeStampTolerance)
                 {
                     meter.Add(file.Length);
                     continue;

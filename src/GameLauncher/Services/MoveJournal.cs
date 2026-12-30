@@ -8,8 +8,9 @@ public enum MoveStage { Copying, Swapping, AwaitingConfirm, DeletingBackup }
 
 /// <param name="Backup">null kalau pindah di drive yang sama.</param>
 /// <param name="ReplacedLink">Tujuan tadinya junction ke asal; dibuat lagi kalau batal.</param>
+/// <param name="Linked">false kalau drive asal bukan NTFS: path lama tidak bisa diberi junction.</param>
 public sealed record MoveRecord(string GameId, string Source, string Destination, string? Backup,
-    bool SameVolume, MoveStage Stage, bool ReplacedLink = false);
+    bool SameVolume, MoveStage Stage, bool ReplacedLink = false, bool Linked = true);
 
 /// <summary>Catatan di disk supaya pemindahan yang terputus bisa dilanjutkan.</summary>
 public sealed class MoveJournal(string directory)

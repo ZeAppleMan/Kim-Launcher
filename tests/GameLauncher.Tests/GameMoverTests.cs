@@ -10,6 +10,7 @@ public sealed class GameMoverTests : IDisposable
     private readonly MoveJournal _journal;
     private readonly string _source, _parent, _dest, _backup;
     private DriveFacts _facts = new(long.MaxValue, "NTFS");
+    private string _sourceFormat = "NTFS";
 
     public GameMoverTests()
     {
@@ -31,7 +32,7 @@ public sealed class GameMoverTests : IDisposable
         _t.Dispose();
     }
 
-    private GameMover Mover(bool sameVolume = false) => new(_journal, (_, _) => sameVolume, _ => _facts);
+    private GameMover Mover(bool sameVolume = false) => new(_journal, (_, _) => sameVolume, p => p.StartsWith(_source) ? new DriveFacts(long.MaxValue, _sourceFormat) : _facts);
     private GameEntry Game(string? root = null) => new() { Id = "g", RootPath = root ?? _source, ExePath = Path.Combine(root ?? _source, "g.exe") };
     private MovePlan Check(string? parent = null, bool running = false) => Mover().Check(Game(), parent ?? _parent, running);
 
@@ -119,11 +120,60 @@ public sealed class GameMoverTests : IDisposable
     }
 
     [Fact]
-    public void Check_NotNtfs_Rejected()
+    public void Check_Fat32Destination_Rejected()
     {
-        _facts = new(long.MaxValue, "exFAT");
+        _facts = new(long.MaxValue, "FAT32");
         var before = Snapshot(_t.Path);
         AssertRejected(Check(), before);
+    }
+
+    [Fact]
+    public void Check_ExFatDestination_IsLinked()
+    {
+        _facts = new(long.MaxValue, "exFAT");
+        var plan = Check();
+        Assert.Null(plan.Error);
+        Assert.True(plan.Linked);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExFatSource_MovesWithoutLink_AndCanBeRestored(bool sameVolume)
+    {
+        _sourceFormat = "exFAT";
+        var before = Snapshot(_source);
+        Assert.False(Check().Linked);
+
+        var record = await Move(sameVolume);
+
+        Assert.False(Path.Exists(_source));
+        Assert.Equal(before, Snapshot(_dest));
+        Assert.Equal(MoveStage.AwaitingConfirm, record.Stage);
+
+        Mover(sameVolume).Restore(record);
+        Assert.Equal(before, Snapshot(_source));
+    }
+
+    [Fact]
+    public async Task ExFatSource_DeleteBackup_KeepsNewLocation()
+    {
+        _sourceFormat = "exFAT";
+        var before = Snapshot(_source);
+        Mover().DeleteBackup(await Move());
+        Assert.False(Directory.Exists(_backup));
+        Assert.Equal(before, Snapshot(_dest));
+        Assert.Null(_journal.Load());
+    }
+
+    [Fact]
+    public async Task Resume_TimestampRoundedByExFat_DoesNotCopyAgain()
+    {
+        var copy = _t.File(@"H\Game\data\a.pak", new string('a', 5000));
+        var rounded = File.GetLastWriteTimeUtc(_t.At(@"E\Game\data\a.pak")).AddMilliseconds(7);
+        File.SetLastWriteTimeUtc(copy, rounded);
+        await Mover().ResumeAsync(Interrupted(MoveStage.Copying), null, default);
+        Assert.Equal(rounded, File.GetLastWriteTimeUtc(copy));
     }
 
     [Fact]

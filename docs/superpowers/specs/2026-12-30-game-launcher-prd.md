@@ -41,9 +41,10 @@ Registry (HKCU):
 **R8 Pindah folder.**
 - User memilih folder induk tujuan; nama folder game dipertahankan.
 - Konfirmasi menampilkan asal, tujuan, ukuran, dan sisa ruang. Ada progress dan Batal.
-- Ditolak kalau: game/launcher resminya jalan, ruang kurang, tujuan berisi file, tujuan di dalam asal, tujuan bukan NTFS, asal adalah akar drive/folder sistem/junction, atau ada junction di dalam folder asal.
+- Ditolak kalau: game/launcher resminya jalan, ruang kurang, tujuan berisi file, tujuan di dalam asal, drive tujuan FAT32, asal adalah akar drive/folder sistem/junction, atau ada junction di dalam folder asal.
 - Beda drive: salin, verifikasi hash, rename asal jadi cadangan, lalu buat junction di path lama. Drive sama: rename lalu junction.
 - Junction menjaga path lama tetap berfungsi untuk launcher resmi. Registry dan konfigurasi mereka tidak diubah.
+- Junction butuh drive **asal** berformat NTFS; format tujuan bebas selain FAT32. Kalau asal bukan NTFS (H: adalah exFAT), game tetap bisa dipindah tanpa junction, dengan peringatan bahwa launcher resmi harus diarahkan ke lokasi baru.
 - Cadangan hanya dihapus saat user menekan "Hapus salinan lama". Sebelum itu ada "Kembalikan".
 - Proses yang terputus bisa dilanjutkan atau dibatalkan saat app dibuka lagi.
 
