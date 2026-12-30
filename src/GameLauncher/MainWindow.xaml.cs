@@ -28,6 +28,8 @@ public partial class MainWindow : Window
             PauseBackgroundIfUnseen();
         };
         StateChanged += (_, _) => PauseBackgroundIfUnseen();
+        Activated += (_, _) => PauseBackgroundIfUnseen();
+        Deactivated += (_, _) => PauseBackgroundIfUnseen();
         _timer.Start();
         Closing += (_, e) => e.Cancel = !ConfirmClose();
         Closed += (_, _) =>
@@ -39,7 +41,8 @@ public partial class MainWindow : Window
     }
 
     // GPU dan CPU untuk game, bukan untuk background launcher.
-    private void PauseBackgroundIfUnseen() => Hero.Paused = WindowState == WindowState.Minimized || _viewModel.AnyGameRunning;
+    private void PauseBackgroundIfUnseen() =>
+        Hero.Paused = BackgroundView.ShouldPause(WindowState == WindowState.Minimized, IsActive, _viewModel.AnyGameRunning);
 
     private void ChangeBackground(object sender, RoutedEventArgs e)
     {

@@ -58,6 +58,9 @@ public sealed class BackgroundView : Grid
         }
     }
 
+    /// <summary>Selama game jalan, animasi hanya diputar kalau user sedang memakai launcher.</summary>
+    public static bool ShouldPause(bool minimized, bool active, bool gameRunning) => minimized || (gameRunning && !active);
+
     public static BackgroundKind KindOf(string? path)
     {
         if (!File.Exists(path)) return BackgroundKind.None;

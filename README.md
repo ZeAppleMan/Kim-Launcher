@@ -41,7 +41,7 @@ Waktu main hanya dihitung selama Kim Launcher terbuka.
 ### Background
 
 - Video diputar berulang tanpa suara. Format paling aman adalah MP4 (H.264); format lain tergantung codec di Windows.
-- GIF dan video berhenti selama ada game yang jalan atau jendela diminimalkan.
+- GIF dan video berhenti saat jendela diminimalkan, atau saat ada game yang jalan dan kamu tidak sedang di jendela Kim Launcher.
 - File dipakai dari lokasi aslinya, jadi jangan dipindah atau dihapus.
 
 ## Memindahkan folder game

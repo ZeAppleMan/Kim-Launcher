@@ -20,6 +20,14 @@ public class BackgroundTests
         Assert.Equal(BackgroundKind.None, BackgroundView.KindOf(t.At("hilang-" + name)));
     }
 
+    [Theory]
+    [InlineData(false, true, true, false)]  // game jalan, tapi user sedang melihat launcher
+    [InlineData(false, false, true, true)]  // user sedang main
+    [InlineData(false, false, false, false)]
+    [InlineData(true, false, false, true)]
+    public void ShouldPause_OnlyWhenNotLookedAt(bool minimized, bool active, bool gameRunning, bool expected) =>
+        Assert.Equal(expected, BackgroundView.ShouldPause(minimized, active, gameRunning));
+
     // Palet: 0 merah, 1 hijau, 2 biru, 3 transparan
     [Fact]
     public void Gif_ComposesPartialFramesAndLoops()
