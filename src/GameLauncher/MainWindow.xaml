@@ -47,7 +47,7 @@
         <Grid Grid.Column="1" ClipToBounds="True" Visibility="{Binding SelectedGame, Converter={StaticResource Presence}}">
             <Rectangle Fill="{Binding SelectedGame.Entry.Id, Converter={StaticResource HeroBrush}}" />
             <Image Source="{Binding SelectedGame.BackgroundPath, Converter={StaticResource ImageFile}}" Stretch="UniformToFill"
-                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                   HorizontalAlignment="Right" VerticalAlignment="Center" />
             <Rectangle>
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
