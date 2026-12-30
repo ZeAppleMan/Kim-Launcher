@@ -1,6 +1,7 @@
 <Window x:Class="GameLauncher.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:GameLauncher.Views"
         Title="Game Launcher" Width="1180" Height="720" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen" Background="{StaticResource Surface}" Foreground="{StaticResource Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display">
@@ -46,8 +47,7 @@
 
         <Grid Grid.Column="1" ClipToBounds="True" Visibility="{Binding SelectedGame, Converter={StaticResource Presence}}">
             <Rectangle Fill="{Binding SelectedGame.Entry.Id, Converter={StaticResource HeroBrush}}" />
-            <Image Source="{Binding SelectedGame.BackgroundPath, Converter={StaticResource ImageFile}}" Stretch="UniformToFill"
-                   HorizontalAlignment="Right" VerticalAlignment="Center" />
+            <v:BackgroundView x:Name="Hero" Source="{Binding SelectedGame.BackgroundPath}" />
             <Rectangle>
                 <Rectangle.Fill>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -74,6 +74,7 @@
                         </DockPanel>
                     </Border>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Ganti background" Margin="0,0,8,0" Click="ChangeBackground" />
                         <Button Content="Pindahkan" Click="OpenMove" IsEnabled="{Binding HasNoActiveMove}" />
                         <Button Content="Atur game" Margin="8,0,0,0" Click="OpenSettings" IsEnabled="{Binding CanEdit}" />
                         <Button Content="Hapus dari daftar" Margin="8,0,0,0" Command="{Binding RemoveGameCommand}" />

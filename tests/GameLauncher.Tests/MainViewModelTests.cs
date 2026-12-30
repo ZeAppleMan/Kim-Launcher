@@ -152,6 +152,27 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SetBackground_SavesAndCanBeCleared()
+    {
+        var vm = Create(Installed());
+        vm.SetBackground(@"C:\a.mp4");
+        Assert.Equal(@"C:\a.mp4", _store.Load().Single().BackgroundPath);
+        Assert.Equal(@"C:\a.mp4", vm.SelectedGame!.BackgroundPath);
+        vm.SetBackground(null);
+        Assert.Null(_store.Load().Single().BackgroundPath);
+    }
+
+    [Fact]
+    public void AnyGameRunning_FollowsProcesses()
+    {
+        var vm = Create(Installed());
+        Assert.False(vm.AnyGameRunning);
+        _running.Add("g");
+        vm.Refresh(T0.AddSeconds(5));
+        Assert.True(vm.AnyGameRunning);
+    }
+
+    [Fact]
     public void UseExe_UpdatesDerivedFieldsOnlyWhenNeeded()
     {
         var game = new GameEntry { ExePath = @"E:\Silver Palace\SilverPalaceClient.exe", RootPath = @"E:\Silver Palace", ProcessName = "SilverPalaceClient-Win64-Shipping" };

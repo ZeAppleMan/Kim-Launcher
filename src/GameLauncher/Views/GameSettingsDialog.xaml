@@ -44,11 +44,11 @@
                 <TextBlock Text="Argumen launcher resmi" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding LauncherArguments}" AutomationProperties.Name="Argumen launcher resmi" />
 
-                <TextBlock Text="Gambar background" Style="{StaticResource FieldLabel}" />
+                <TextBlock Text="Background (foto, GIF, atau video)" Style="{StaticResource FieldLabel}" />
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Hapus" Margin="8,0,0,0" Click="ClearBackground" />
                     <Button DockPanel.Dock="Right" Content="Pilih" Margin="8,0,0,0" Click="PickBackground" />
-                    <TextBox Text="{Binding BackgroundPath, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Gambar background" />
+                    <TextBox Text="{Binding BackgroundPath, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Background" />
                 </DockPanel>
             </StackPanel>
         </ScrollViewer>

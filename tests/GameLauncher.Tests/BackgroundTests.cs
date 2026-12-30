@@ -1,0 +1,89 @@
+using System.IO;
+using System.Windows.Media.Imaging;
+using GameLauncher.Views;
+
+namespace GameLauncher.Tests;
+
+public class BackgroundTests
+{
+    [Theory]
+    [InlineData("a.JPG", BackgroundKind.Image)]
+    [InlineData("a.webp", BackgroundKind.Image)]
+    [InlineData("a.GIF", BackgroundKind.Gif)]
+    [InlineData("a.mp4", BackgroundKind.Video)]
+    [InlineData("a.webm", BackgroundKind.Video)]
+    [InlineData("a.txt", BackgroundKind.None)]
+    public void KindOf_UsesExtension(string name, BackgroundKind expected)
+    {
+        using var t = new TempDir();
+        Assert.Equal(expected, BackgroundView.KindOf(t.File(name)));
+        Assert.Equal(BackgroundKind.None, BackgroundView.KindOf(t.At("hilang-" + name)));
+    }
+
+    // Palet: 0 merah, 1 hijau, 2 biru, 3 transparan
+    [Fact]
+    public void Gif_ComposesPartialFramesAndLoops()
+    {
+        var gif = new GifAnimation(Gif(
+            (0, 0, 2, 2, Disposal: 1, Delay: 20, [0, 0, 0, 0]),
+            (1, 0, 1, 1, Disposal: 1, Delay: 0, [1]),
+            (0, 1, 2, 1, Disposal: 1, Delay: 5, [3, 2])));
+
+        Assert.Equal((2, 2, 3), (gif.Image.PixelWidth, gif.Image.PixelHeight, gif.FrameCount));
+        Assert.Equal(TimeSpan.FromMilliseconds(200), gif.Advance());
+        Assert.Equal("RRRR", Pixels(gif));
+        Assert.Equal(TimeSpan.FromMilliseconds(100), gif.Advance()); // jeda 0 dianggap 100 ms
+        Assert.Equal("RGRR", Pixels(gif));
+        gif.Advance();
+        Assert.Equal("RGRB", Pixels(gif));
+        gif.Advance();
+        Assert.Equal("RRRR", Pixels(gif));
+    }
+
+    [Theory]
+    [InlineData(2, "R.RR")] // area frame dikosongkan
+    [InlineData(3, "RRRR")] // kembali seperti sebelum frame
+    public void Gif_HonoursDisposal(int disposal, string expected)
+    {
+        var gif = new GifAnimation(Gif(
+            (0, 0, 2, 2, Disposal: 1, Delay: 5, [0, 0, 0, 0]),
+            (1, 0, 1, 1, Disposal: disposal, Delay: 5, [1]),
+            (0, 0, 1, 1, Disposal: 1, Delay: 5, [3])));
+        gif.Advance();
+        gif.Advance();
+        gif.Advance();
+        Assert.Equal(expected, Pixels(gif));
+    }
+
+    private static string Pixels(GifAnimation gif)
+    {
+        var p = new byte[16];
+        gif.Image.CopyPixels(p, 8, 0);
+        return string.Concat(Enumerable.Range(0, 4).Select(i => p[i * 4 + 3] == 0 ? '.' : p[i * 4 + 2] > 0 ? 'R' : p[i * 4 + 1] > 0 ? 'G' : 'B'));
+    }
+
+    private static byte[] Gif(params (int X, int Y, int W, int H, int Disposal, int Delay, byte[] Pixels)[] frames)
+    {
+        List<byte> o = [.. "GIF89a"u8, 2, 0, 2, 0, 0x91, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0];
+        foreach (var f in frames)
+        {
+            o.AddRange([0x21, 0xF9, 4, (byte)(f.Disposal << 2 | 1), (byte)f.Delay, 0, 3, 0]);
+            o.AddRange([0x2C, (byte)f.X, 0, (byte)f.Y, 0, (byte)f.W, 0, (byte)f.H, 0, 0, 2]);
+            int bits = 0, count = 0;
+            List<byte> data = [];
+            void Code(int code)
+            {
+                bits |= code << count;
+                for (count += 3; count >= 8; count -= 8, bits >>= 8) data.Add((byte)bits);
+            }
+            foreach (var pixel in f.Pixels) { Code(4); Code(pixel); } // clear sebelum tiap piksel: kode tetap 3 bit
+            Code(5);
+            if (count > 0) data.Add((byte)bits);
+            o.Add((byte)data.Count);
+            o.AddRange(data);
+            o.Add(0);
+        }
+        o.Add(0x3B);
+        return [.. o];
+    }
+}

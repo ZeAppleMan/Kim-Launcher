@@ -21,7 +21,7 @@ public partial class GameSettingsDialog : Window
     private void PickExe(object sender, RoutedEventArgs e) => PickFile("Program (*.exe)|*.exe", Edited.UseExe);
     private void PickLauncher(object sender, RoutedEventArgs e) => PickFile("Program (*.exe)|*.exe", path => Edited.LauncherPath = path);
     private void PickBackground(object sender, RoutedEventArgs e) =>
-        PickFile("Gambar|*.png;*.jpg;*.jpeg;*.bmp;*.webp", path => Edited.BackgroundPath = path);
+        PickFile(BackgroundView.FileFilter, path => Edited.BackgroundPath = path);
 
     private void ClearBackground(object sender, RoutedEventArgs e) => Change(() => Edited.BackgroundPath = null);
 

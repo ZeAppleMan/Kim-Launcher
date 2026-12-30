@@ -46,6 +46,7 @@ public sealed class MainViewModel : ViewModelBase
     /// <summary>Pemindahan yang sedang jalan atau belum diselesaikan. Hanya satu dalam satu waktu.</summary>
     public MoveGameViewModel? ActiveMove { get; private set; }
     public bool HasActiveMove => ActiveMove is { State: not (MoveState.Choosing or MoveState.Done) };
+    public bool AnyGameRunning => Games.Any(g => g.State == GameState.Running);
     public bool HasNoActiveMove => !HasActiveMove;
 
     /// <summary>Pengaturan dikunci selama folder game ini belum selesai dipindah.</summary>
@@ -79,7 +80,7 @@ public sealed class MainViewModel : ViewModelBase
             stopped |= wasRunning && !running;
             if (running && !wasRunning && game == SelectedGame) Message = null;
         }
-        if (stopped || (Games.Any(g => g.State == GameState.Running) && now - _lastSave >= SaveInterval)) Save();
+        if (stopped || (AnyGameRunning && now - _lastSave >= SaveInterval)) Save();
         Requery();
     }
 
@@ -107,6 +108,16 @@ public sealed class MainViewModel : ViewModelBase
         game.EntryChanged();
         Save();
         Requery();
+    }
+
+    /// <summary>null mengembalikan latar bawaan.</summary>
+    public void SetBackground(string? path)
+    {
+        if (SelectedGame is not { } game) return;
+        Message = null;
+        game.Entry.BackgroundPath = path;
+        game.EntryChanged();
+        Save();
     }
 
     /// <summary>Pemindahan yang belum selesai, atau yang baru untuk game terpilih.</summary>

@@ -9,7 +9,8 @@ Jalankan `dist\GameLauncher.exe`. Pertama kali dibuka, launcher mencari ketiga g
 - **Play** membuka game langsung. Genshin dan Endfield memunculkan izin admin (UAC) dari Windows.
   Silver Palace dibuka lewat launcher resminya, karena game ini mati kalau exe-nya dibuka langsung.
 - **Buka launcher resmi** dipakai untuk update game.
-- **Atur game** mengubah lokasi, argumen, gambar background, atau membuat Play selalu lewat launcher resmi.
+- **Atur game** mengubah lokasi, argumen, background, atau membuat Play selalu lewat launcher resmi.
+- **Ganti background** memasang foto, GIF, atau video sendiri. Video diputar berulang tanpa suara, dan berhenti selama game jalan. File aslinya tetap dipakai, jadi jangan dipindah atau dihapus.
 - **Tambah game** menambahkan file `.exe` apa pun.
 
 Login tetap diurus oleh game masing-masing. Launcher ini tidak membaca atau menyimpan akun, password, atau token, dan tidak mengakses internet. Waktu main hanya dihitung selama launcher terbuka.

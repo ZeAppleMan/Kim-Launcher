@@ -38,31 +38,6 @@ public sealed partial class ExeIconConverter : OneWayConverter
     private static extern bool DestroyIcon(nint icon);
 }
 
-/// <summary>Gambar background pilihan user; file rusak atau hilang dianggap tidak ada.</summary>
-public sealed class ImageFileConverter : OneWayConverter
-{
-    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
-    {
-        if (value is not string path || !File.Exists(path)) return null;
-        try
-        {
-            var image = new BitmapImage();
-            image.BeginInit();
-            image.CacheOption = BitmapCacheOption.OnLoad; // jangan mengunci file milik user
-            image.DecodePixelWidth = 1920;
-            image.UriSource = new Uri(path);
-            image.EndInit();
-            image.Freeze();
-            return image;
-        }
-        catch (Exception e) when (e is IOException or NotSupportedException or FileFormatException
-            or UnauthorizedAccessException or ArgumentException or COMException)
-        {
-            return null;
-        }
-    }
-}
-
 /// <summary>Warna latar bawaan yang tetap untuk tiap game.</summary>
 public sealed class HeroBrushConverter : OneWayConverter
 {

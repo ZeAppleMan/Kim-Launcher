@@ -17,10 +17,17 @@ public partial class MainWindow : Window
         InitializeComponent();
         DarkTitleBar.Apply(this);
         var viewModel = _viewModel = new MainViewModel(store, detector, runner, ChooseRootDialog.Ask, PickExe, ConfirmRemove, mover);
+        Hero.Failed += path => viewModel.Message =
+            $"{System.IO.Path.GetFileName(path)} tidak bisa ditampilkan Windows. Untuk video, coba MP4 (H.264).";
         DataContext = viewModel;
         viewModel.Refresh(DateTimeOffset.Now);
 
-        _timer.Tick += (_, _) => viewModel.Refresh(DateTimeOffset.Now);
+        _timer.Tick += (_, _) =>
+        {
+            viewModel.Refresh(DateTimeOffset.Now);
+            PauseBackgroundIfUnseen();
+        };
+        StateChanged += (_, _) => PauseBackgroundIfUnseen();
         _timer.Start();
         Closing += (_, e) => e.Cancel = !ConfirmClose();
         Closed += (_, _) =>
@@ -29,6 +36,15 @@ public partial class MainWindow : Window
             viewModel.Refresh(DateTimeOffset.Now);
             viewModel.Save();
         };
+    }
+
+    // GPU dan CPU untuk game, bukan untuk background launcher.
+    private void PauseBackgroundIfUnseen() => Hero.Paused = WindowState == WindowState.Minimized || _viewModel.AnyGameRunning;
+
+    private void ChangeBackground(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = "Pilih foto, GIF, atau video", Filter = BackgroundView.FileFilter };
+        if (dialog.ShowDialog(this) == true) _viewModel.SetBackground(dialog.FileName);
     }
 
     private void OpenMove(object sender, RoutedEventArgs e)

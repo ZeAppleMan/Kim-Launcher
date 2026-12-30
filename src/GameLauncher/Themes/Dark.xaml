@@ -2,7 +2,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:v="clr-namespace:GameLauncher.Views">
     <v:ExeIconConverter x:Key="ExeIcon" />
-    <v:ImageFileConverter x:Key="ImageFile" />
     <v:HeroBrushConverter x:Key="HeroBrush" />
     <v:PresenceConverter x:Key="Presence" />
     <v:InitialConverter x:Key="Initial" />
