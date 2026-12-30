@@ -7,6 +7,15 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>KimLauncher</AssemblyName>
+    <RootNamespace>GameLauncher</RootNamespace>
+    <AssemblyTitle>Kim Launcher</AssemblyTitle>
+    <Product>Kim Launcher</Product>
+    <ApplicationIcon>Assets\logo.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
 
 </Project>

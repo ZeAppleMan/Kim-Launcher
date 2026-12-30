@@ -1,4 +1,4 @@
-# Game Launcher: PRD
+# Kim Launcher: PRD
 
 ## Context
 User main beberapa game dari publisher berbeda, dan tiap game punya launcher sendiri (HoYoPlay, GRYPHLINK, Silver Palace Launcher). User mau satu aplikasi: pilih game, klik Play, game kebuka. User juga mau memindahkan folder game antar-drive dari aplikasi yang sama.

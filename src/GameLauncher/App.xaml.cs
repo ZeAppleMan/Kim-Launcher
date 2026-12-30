@@ -15,11 +15,12 @@ public partial class App : Application
         _single = new Mutex(initiallyOwned: true, @"Local\GameLauncher.SingleInstance", out var first);
         if (!first)
         {
-            MessageBox.Show("Game Launcher sudah terbuka.", "Game Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show("Kim Launcher sudah terbuka.", "Kim Launcher", MessageBoxButton.OK, MessageBoxImage.Information);
             Shutdown();
             return;
         }
 
+        // Nama folder lama dipertahankan supaya daftar game dan waktu main tidak hilang.
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher");
         try
         {
@@ -28,7 +29,7 @@ public partial class App : Application
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             // Misalnya games.json sedang dikunci program lain: jangan menimpanya dengan daftar baru.
-            MessageBox.Show($"Data launcher tidak bisa dibaca.\n\n{error.Message}", "Game Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Data launcher tidak bisa dibaca.\n\n{error.Message}", "Kim Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown();
         }
     }

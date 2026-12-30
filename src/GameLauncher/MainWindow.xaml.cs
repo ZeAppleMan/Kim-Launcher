@@ -61,7 +61,7 @@ public partial class MainWindow : Window
 
     private bool ConfirmClose() => _viewModel.ActiveMove?.State != MoveState.Working || MessageBox.Show(this,
         "Game sedang dipindah. Kalau launcher ditutup, pemindahan berhenti dan bisa dilanjutkan saat launcher dibuka lagi. Tutup sekarang?",
-        "Game Launcher", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+        "Kim Launcher", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private string? PickExe()
     {

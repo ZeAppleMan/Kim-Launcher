@@ -1,32 +1,65 @@
-# Game Launcher
+<p align="center">
+  <img src="src/GameLauncher/Assets/logo.png" width="128" alt="Logo Kim Launcher">
+</p>
 
-Satu aplikasi Windows untuk membuka game dari berbagai publisher: Genshin Impact, Arknights: Endfield, Silver Palace, dan game lain yang ditambahkan sendiri.
+<h1 align="center">Kim Launcher</h1>
+
+<p align="center">Satu aplikasi Windows untuk membuka game dari berbagai publisher.</p>
+
+Genshin Impact, Arknights: Endfield, dan Silver Palace dicari otomatis. Game lain bisa ditambahkan sendiri lewat file `.exe`-nya.
+
+## Fitur
+
+- Buka semua game dari satu jendela.
+- Pindahkan folder game ke drive lain tanpa install ulang.
+- Pasang foto, GIF, atau video sebagai background tiap game.
+- Catat waktu main dan kapan terakhir dimainkan.
 
 ## Memakai
 
-Jalankan `dist\GameLauncher.exe`. Pertama kali dibuka, launcher mencari ketiga game tadi. Kalau satu game ada di beberapa lokasi, kamu diminta memilih salah satunya.
+Jalankan `dist\KimLauncher.exe`. Kalau satu game ditemukan di beberapa lokasi, kamu diminta memilih salah satunya.
 
-- **Play** membuka game langsung. Genshin memunculkan izin admin (UAC) dari Windows.
-  Endfield dan Silver Palace dibuka lewat launcher resminya, karena keduanya menolak dibuka langsung.
-- **Buka launcher resmi** dipakai untuk update game.
-- **Atur game** mengubah lokasi, argumen, background, atau membuat Play selalu lewat launcher resmi.
-- **Ganti background** memasang foto, GIF, atau video sendiri. Video diputar berulang tanpa suara, dan berhenti selama game jalan. File aslinya tetap dipakai, jadi jangan dipindah atau dihapus.
-- **Tambah game** menambahkan file `.exe` apa pun.
+| Game | Tombol Play |
+|---|---|
+| Genshin Impact | Langsung ke game, setelah izin admin (UAC) dari Windows |
+| Arknights: Endfield | Membuka GRYPHLINK, lalu klik Play di sana |
+| Silver Palace | Membuka launcher resminya, lalu klik Play di sana |
 
-Login tetap diurus oleh game masing-masing. Launcher ini tidak membaca atau menyimpan akun, password, atau token, dan tidak mengakses internet. Waktu main hanya dihitung selama launcher terbuka.
+Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi keduanya lewat launcher resmi.
+
+| Tombol | Kegunaan |
+|---|---|
+| **Buka launcher resmi** | Update game. Kim Launcher tidak bisa mengunduh update sendiri. |
+| **Ganti background** | Pilih foto, GIF, atau video |
+| **Pindahkan** | Pindahkan folder game |
+| **Atur game** | Ubah lokasi, argumen, background, atau cara Play membuka game |
+| **Tambah game** | Tambahkan file `.exe` apa pun |
+| **Hapus dari daftar** | Hapus dari daftar saja. File game tidak ikut terhapus. |
+
+Waktu main hanya dihitung selama Kim Launcher terbuka.
+
+### Background
+
+- Video diputar berulang tanpa suara. Format paling aman adalah MP4 (H.264); format lain tergantung codec di Windows.
+- GIF dan video berhenti selama ada game yang jalan atau jendela diminimalkan.
+- File dipakai dari lokasi aslinya, jadi jangan dipindah atau dihapus.
 
 ## Memindahkan folder game
 
 1. Tutup game dan launcher resminya, lalu klik **Pindahkan** dan pilih folder tujuan.
-2. Launcher menyalin game, lalu membandingkan setiap file dengan aslinya.
+2. Tunggu sampai selesai. Kalau pindah ke drive lain, setiap file disalin lalu dibandingkan dengan aslinya.
 3. Coba mainkan game dari lokasi baru.
 4. Klik **Lihat**, lalu **Hapus salinan lama** kalau sudah lancar, atau **Kembalikan** kalau bermasalah.
 
-Path lama diganti folder penghubung (junction) supaya launcher resmi tetap menemukan game.
-
-**Jangan hapus folder penghubung itu** selama launcher resmi masih memakainya.
+Path lama diganti folder penghubung (junction) supaya launcher resmi tetap menemukan game. **Jangan hapus folder penghubung itu** selama launcher resmi masih memakainya.
 
 Folder penghubung hanya bisa dibuat kalau drive **asal** berformat NTFS. Dari drive exFAT, game tetap bisa dipindah, tapi launcher resmi harus diarahkan sendiri ke lokasi baru.
+
+## Akun dan data
+
+Login diurus oleh game masing-masing. Kim Launcher tidak membaca atau menyimpan akun, password, atau token, dan tidak mengakses internet.
+
+Pengaturan disimpan di `%APPDATA%\GameLauncher\games.json`. Folder itu masih memakai nama lama supaya pengaturan yang sudah ada tetap terbaca.
 
 ## Build
 
@@ -37,4 +70,4 @@ dotnet test
 dotnet publish src/GameLauncher -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 ```
 
-Pengaturan disimpan di `%APPDATA%\GameLauncher\games.json`.
+Kim Launcher adalah proyek pribadi dan tidak berafiliasi dengan publisher game mana pun.
