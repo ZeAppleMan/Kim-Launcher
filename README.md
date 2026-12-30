@@ -6,8 +6,8 @@ Satu aplikasi Windows untuk membuka game dari berbagai publisher: Genshin Impact
 
 Jalankan `dist\GameLauncher.exe`. Pertama kali dibuka, launcher mencari ketiga game tadi. Kalau satu game ada di beberapa lokasi, kamu diminta memilih salah satunya.
 
-- **Play** membuka game langsung. Genshin dan Endfield memunculkan izin admin (UAC) dari Windows.
-  Silver Palace dibuka lewat launcher resminya, karena game ini mati kalau exe-nya dibuka langsung.
+- **Play** membuka game langsung. Genshin memunculkan izin admin (UAC) dari Windows.
+  Endfield dan Silver Palace dibuka lewat launcher resminya, karena keduanya menolak dibuka langsung.
 - **Buka launcher resmi** dipakai untuk update game.
 - **Atur game** mengubah lokasi, argumen, background, atau membuat Play selalu lewat launcher resmi.
 - **Ganti background** memasang foto, GIF, atau video sendiri. Video diputar berulang tanpa suara, dan berhenti selama game jalan. File aslinya tetap dipakai, jadi jangan dipindah atau dihapus.

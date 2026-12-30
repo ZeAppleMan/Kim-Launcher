@@ -54,7 +54,7 @@ Registry (HKCU):
 
 ## Risiko
 - **Buka langsung belum terbukti** untuk ketiga game. Endfield atau Silver Palace mungkin butuh argumen dari launcher resminya. Dites di Task 3, sebelum UI dibuat. Kalau ditolak, default game itu jadi launcher resmi.
-  - **Hasil uji 30 Des 2026:** Silver Palace tiga kali dibuka langsung dan selalu mati saat baru mulai, tanpa laporan crash Windows. Dijalankan sebagai admin juga tetap gagal. Penyebab pastinya belum diketahui. Bawaannya sekarang launcher resmi. Endfield belum dicoba.
+  - **Hasil uji 30 Des 2026:** Silver Palace tiga kali dibuka langsung dan selalu mati saat baru mulai, tanpa laporan crash Windows. Dijalankan sebagai admin juga tetap gagal. Penyebab pastinya belum diketahui. Bawaannya sekarang launcher resmi. Endfield juga menolak dibuka langsung ("Open the game via the official launcher"), jadi bawaannya sama. Genshin bisa dibuka langsung.
 - **Junction belum terbukti** diterima launcher resmi saat update. Kalau ditolak, user mengarahkan launcher itu ke lokasi baru secara manual.
 
 ## Kriteria selesai

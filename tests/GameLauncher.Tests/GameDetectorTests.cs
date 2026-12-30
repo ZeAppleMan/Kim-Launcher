@@ -83,10 +83,11 @@ public class GameDetectorTests
     }
 
     [Fact]
-    public void Detect_SilverPalace_PlaysThroughOfficialLauncher()
+    public void Detect_GamesThatRefuseDirectLaunch_UseOfficialLauncher()
     {
         var modes = new GameDetector([], (_, _) => null).Detect().ToDictionary(g => g.Template.Id, g => g.Template.Mode);
         Assert.Equal(Models.LaunchMode.OfficialLauncher, modes["silver-palace"]);
+        Assert.Equal(Models.LaunchMode.OfficialLauncher, modes["endfield"]);
         Assert.Equal(Models.LaunchMode.Direct, modes["genshin"]);
     }
 }

@@ -32,6 +32,8 @@ public sealed class GameDetector(IEnumerable<string> driveRoots, Func<string, st
                 Id = "endfield", Name = "Arknights: Endfield", ProcessName = "Endfield",
                 LauncherPath = LauncherIn(readHkcu(@"Software\GRYPHLINK\Launcher\*", "install_path"), "Launcher.exe"),
                 LauncherArguments = "--game=endfield", LauncherProcessNames = ["Games"],
+                // Dibuka langsung, game menolak: "Open the game via the official launcher".
+                Mode = LaunchMode.OfficialLauncher,
             }, "Endfield.exe", null, "EndField Game"),
             Build(new GameEntry
             {

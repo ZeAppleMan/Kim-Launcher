@@ -101,10 +101,10 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void FirstRun_ChoiceSkipped_IsNotFound()
     {
-        _t.File(@"E\EndField Game\Endfield.exe");
-        _t.File(@"H\EndField Game\Endfield.exe");
+        _t.File(@"E\Genshin Impact game\GenshinImpact.exe");
+        _t.File(@"H\Genshin Impact game\GenshinImpact.exe");
         _choose = _ => null;
-        Assert.Equal("Belum ketemu", Create().Games.Single(g => g.Entry.Id == "endfield").StatusText);
+        Assert.Equal("Belum ketemu", Create().Games.Single(g => g.Entry.Id == "genshin").StatusText);
     }
 
     [Fact]
