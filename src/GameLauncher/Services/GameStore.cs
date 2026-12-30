@@ -14,7 +14,8 @@ public sealed class GameStore(string directory)
         if (!File.Exists(_path)) return [];
         try
         {
-            return JsonSerializer.Deserialize<List<GameEntry>>(File.ReadAllText(_path)) ?? [];
+            var games = JsonSerializer.Deserialize<List<GameEntry?>>(File.ReadAllText(_path));
+            return games?.OfType<GameEntry>().ToList() ?? [];
         }
         catch (JsonException)
         {

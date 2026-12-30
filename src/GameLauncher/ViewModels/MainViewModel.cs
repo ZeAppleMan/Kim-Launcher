@@ -126,9 +126,9 @@ public sealed class MainViewModel : ViewModelBase
             var entry = Games.FirstOrDefault(g => g.Entry.Id == record.GameId)?.Entry;
             SetActiveMove(new MoveGameViewModel(_mover, entry, () => entry is not null && IsBusy(entry), Save, record));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        catch (Exception e) when (GameMover.IsExpected(e))
         {
-            Message = $"Pemindahan yang terputus tidak bisa diperiksa: {e.Message}";
+            Message = e.Message;
         }
     }
 

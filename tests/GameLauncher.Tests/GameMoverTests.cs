@@ -520,4 +520,156 @@ public sealed class GameMoverTests : IDisposable
             Mover().Restore(record with { Stage = MoveStage.DeletingBackup }));
         Assert.True(Junction.IsJunction(_source));
     }
+
+    // ---- Temuan review akhir ----
+
+    private void AssertOnlyCopySurvives(string file) => Assert.Equal("exe", File.ReadAllText(file));
+
+    [Fact]
+    public void RecoverSwap_SameVolume_EmptyFolderRecreated_CompletesMove()
+    {
+        Interrupted(MoveStage.Swapping, sameVolume: true);
+        Directory.Move(_source, _dest);
+        Directory.CreateDirectory(_source); // dibuat lagi oleh launcher resmi
+
+        Assert.Equal(MoveStage.AwaitingConfirm, Mover(true).RecoverSwap()!.Stage);
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+        Assert.True(Junction.SamePath(_dest, Junction.GetTarget(_source)));
+    }
+
+    [Fact]
+    public void RecoverSwap_SameVolume_FilledFolderRecreated_ChangesNothing()
+    {
+        var record = Interrupted(MoveStage.Swapping, sameVolume: true);
+        Directory.Move(_source, _dest);
+        _t.File(@"E\Game\baru.txt");
+
+        Assert.Equal(record, Mover(true).RecoverSwap());
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+    }
+
+    [Fact]
+    public async Task SameVolume_DiscardAndResume_NeverDeleteFilledDestination()
+    {
+        var record = Interrupted(MoveStage.Copying, sameVolume: true);
+        Directory.Move(_source, _dest);
+        _t.File(@"E\Game\baru.txt");
+
+        Assert.ThrowsAny<InvalidOperationException>(() => Mover(true).Discard(record));
+        await Assert.ThrowsAnyAsync<IOException>(() => Mover(true).ResumeAsync(record, null, default));
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+    }
+
+    [Fact]
+    public void RecoverSwap_CrossVolume_EmptyFolderRecreated_RestoresBackup()
+    {
+        _t.File(@"H\Game\g.exe", "exe");
+        Interrupted(MoveStage.Swapping);
+        Directory.Move(_source, _backup);
+        Directory.CreateDirectory(_source);
+
+        Assert.Equal(MoveStage.Copying, Mover().RecoverSwap()!.Stage);
+        AssertOnlyCopySurvives(Path.Combine(_source, "g.exe"));
+    }
+
+    [Fact]
+    public void RecoverSwap_CrossVolume_FilledFolderRecreated_ChangesNothing()
+    {
+        _t.File(@"H\Game\g.exe", "exe");
+        var record = Interrupted(MoveStage.Swapping);
+        Directory.Move(_source, _backup);
+        _t.File(@"E\Game\baru.txt");
+
+        Assert.Equal(record, Mover().RecoverSwap());
+        Assert.ThrowsAny<InvalidOperationException>(() => Mover().Discard(record with { Stage = MoveStage.Copying }));
+        AssertOnlyCopySurvives(Path.Combine(_backup, "g.exe"));
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+    }
+
+    [Fact]
+    public void Discard_SourceEmptied_KeepsCopy()
+    {
+        _t.File(@"H\Game\g.exe", "exe");
+        var record = Interrupted(MoveStage.Copying);
+        Directory.Move(_source, _t.At("hilang"));
+        Directory.CreateDirectory(_source);
+        Assert.ThrowsAny<InvalidOperationException>(() => Mover().Discard(record));
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+    }
+
+    [Fact]
+    public async Task Move_ToOldJunctionWithDeadTarget_Works()
+    {
+        Junction.Create(_dest, _t.Dir("lama"));
+        Directory.Delete(_t.At("lama"));
+        await Move();
+        Assert.False(Junction.IsJunction(_dest));
+        AssertOnlyCopySurvives(Path.Combine(_dest, "g.exe"));
+    }
+
+    [Fact]
+    public void Check_EmptyExeOrNetworkFolder_Rejected()
+    {
+        Assert.NotNull(Mover().Check(new GameEntry { RootPath = _source }, _parent, false).Error);
+        Assert.NotNull(new GameMover(_journal).Check(Game(), @"\\localhost\C$", false).Error);
+    }
+
+    [Theory]
+    [InlineData("g.exe")]       // exe hilang
+    [InlineData(@"data\a.pak")] // sebagian besar isi hilang
+    public async Task DeleteBackup_NewLocationLostFiles_KeepsBackup(string lost)
+    {
+        var record = await Move();
+        File.Delete(Path.Combine(_dest, lost));
+        Assert.ThrowsAny<InvalidOperationException>(() => Mover().DeleteBackup(record));
+        AssertOnlyCopySurvives(Path.Combine(_backup, "g.exe"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Move_SourceChangedOrLauncherOpenedDuringCopy_Aborts(bool fileChanged)
+    {
+        var mover = Mover();
+        var busy = false;
+        var progress = new Sync(p =>
+        {
+            if (p.Phase != "Memeriksa" || p.DoneBytes != p.TotalBytes) return;
+            if (fileChanged) File.WriteAllText(_t.At(@"E\Game\update.pak"), "baru");
+            else busy = true;
+        });
+        await Assert.ThrowsAnyAsync<IOException>(() =>
+            mover.MoveAsync(Game(), mover.Check(Game(), _parent, false), progress, default, () => busy));
+        Assert.False(Junction.IsJunction(_source));
+        Assert.Equal(fileChanged, File.Exists(_t.At(@"E\Game\update.pak")));
+        Assert.Null(_journal.Load());
+    }
+
+    [Fact]
+    public void Discard_DestinationDriveUnplugged_KeepsJournal()
+    {
+        var record = new MoveRecord("g", _source, @"Q:\Game", _backup, false, MoveStage.Copying);
+        _journal.Save(record);
+        Assert.ThrowsAny<IOException>(() => Mover().Discard(record));
+        Assert.Equal(record, _journal.Load());
+    }
+
+    [Fact]
+    public void CorruptJournal_IsBackedUpAndReportedOnce()
+    {
+        _t.File(@"data\move-journal.json", "{rusak");
+        Assert.ThrowsAny<IOException>(() => _journal.Load());
+        Assert.Null(_journal.Load());
+        Assert.Single(Directory.GetFiles(_t.At("data"), "move-journal.json.corrupt-*"));
+    }
+
+    [Fact]
+    public void Forget_ClearsJournalOnly()
+    {
+        var before = Snapshot(_source);
+        Interrupted(MoveStage.Copying);
+        Mover().Forget();
+        Assert.Null(_journal.Load());
+        Assert.Equal(before, Snapshot(_source));
+    }
 }

@@ -21,6 +21,13 @@ public partial class MoveGameDialog : Window
         if (dialog.ShowDialog(this) == true) await _move.ChooseDestinationAsync(dialog.FolderName);
     }
 
+    private async void ForgetMove(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, "Launcher akan melupakan pemindahan ini. Tidak ada folder yang dihapus, dan kamu perlu merapikannya sendiri.",
+                "Lupakan pemindahan", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) == MessageBoxResult.OK)
+            await _move.ForgetAsync();
+    }
+
     private async void FinishMove(object sender, RoutedEventArgs e)
     {
         if (_move.Backup is { } backup && MessageBox.Show(this,

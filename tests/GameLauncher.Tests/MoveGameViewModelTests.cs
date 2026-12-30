@@ -192,4 +192,33 @@ public sealed class MoveGameViewModelTests : IDisposable
         Assert.Equal(MoveState.AwaitingConfirm, main.ActiveMove!.State);
         Assert.Equal(_t.At(@"H\Game\bin\g.exe"), _store.Load().Single().ExePath);
     }
+
+    [Fact]
+    public async Task Forget_AvailableAfterFailure_ListsRemainingFolders()
+    {
+        var (main, move) = await Moved();
+        Assert.False(move.CanForget);
+        Junction.Remove(_t.At(@"E\Game")); // launcher resmi mengganti junction dengan folder biasa
+        _t.File(@"E\Game\baru.txt");
+
+        await move.DeleteBackupAsync();
+        Assert.True(move.CanForget);
+        await move.ForgetAsync();
+
+        Assert.Equal(MoveState.Done, move.State);
+        Assert.False(main.HasActiveMove);
+        Assert.Contains(Dest, move.Message);
+        Assert.Contains(_t.At(@"E\Game.launcher-backup"), move.Message);
+        Assert.True(File.Exists(_t.At(@"E\Game.launcher-backup\bin\g.exe")));
+        Assert.Null(_journal.Load());
+    }
+
+    [Fact]
+    public void Startup_CorruptJournal_TellsUser()
+    {
+        _t.File(@"data\move-journal.json", "{rusak");
+        var main = Main();
+        Assert.False(main.HasActiveMove);
+        Assert.Contains(".launcher-backup", main.Message);
+    }
 }

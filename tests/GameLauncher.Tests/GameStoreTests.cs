@@ -48,4 +48,12 @@ public class GameStoreTests
         var backup = Assert.Single(Directory.GetFiles(t.Path, "games.json.corrupt-*"));
         Assert.Equal("{rusak", File.ReadAllText(backup));
     }
+
+    [Fact]
+    public void Load_NullEntry_IsSkipped()
+    {
+        using var t = new TempDir();
+        t.File("games.json", "[null]");
+        Assert.Empty(new GameStore(t.Path).Load());
+    }
 }

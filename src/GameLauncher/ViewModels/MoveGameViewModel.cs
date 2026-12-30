@@ -21,6 +21,7 @@ public sealed class MoveGameViewModel : ViewModelBase
     private MoveProgress? _progress;
     private MoveState _state;
     private string? _message;
+    private bool _failed;
 
     /// <param name="game">null kalau game dari pemindahan terputus sudah tidak ada di daftar.</param>
     /// <param name="isBusy">Apakah game atau launcher resminya sedang jalan.</param>
@@ -89,6 +90,10 @@ public sealed class MoveGameViewModel : ViewModelBase
         MoveState.Interrupted => $"Pemindahan {Name} terputus.",
         MoveState.AwaitingConfirm when _record?.Stage == MoveStage.DeletingBackup => $"Salinan lama {Name} belum selesai dihapus.",
         MoveState.AwaitingConfirm => $"{Name} sudah dipindah. Coba mainkan dulu sebelum menyelesaikannya.",
+        MoveState.Stuck when Directory.Exists(_record?.Backup) =>
+            $"Pemindahan {Name} terputus. Game yang asli aman di {_record!.Backup}, tapi folder lamanya sudah terisi file lain.",
+        MoveState.Stuck when Directory.Exists(_record?.Destination) =>
+            $"Pemindahan {Name} terputus. Game ada di {_record!.Destination}, tapi folder lamanya sudah terisi file lain.",
         MoveState.Stuck => $"Folder {Name} tidak terlihat. Sambungkan lagi drive-nya, lalu buka ulang launcher.",
         _ => "",
     };
@@ -115,13 +120,13 @@ public sealed class MoveGameViewModel : ViewModelBase
         // Keadaan bisa berubah sejak folder dipilih, misalnya game baru dibuka.
         var plan = await CheckAsync();
         Plan = plan;
-        return plan.Error is null ? await _mover.MoveAsync(_game!, plan, progress, ct) : null;
+        return plan.Error is null ? await _mover.MoveAsync(_game!, plan, progress, ct, _isBusy) : null;
     });
 
     public Task ResumeAsync() => !ResumeCommand.CanExecute(null) ? Task.CompletedTask : TransferAsync(async (progress, ct) =>
     {
         if (_isBusy()) throw new InvalidOperationException("Tutup dulu game dan launcher resminya.");
-        return await _mover.ResumeAsync(_record!, progress, ct);
+        return await _mover.ResumeAsync(_record!, progress, ct, _isBusy);
     });
 
     public async Task DiscardAsync()
@@ -154,6 +159,19 @@ public sealed class MoveGameViewModel : ViewModelBase
         MovePaths(record.Source, record.Destination);
     }
 
+    /// <summary>Jalan keluar terakhir kalau pemindahan tidak bisa diselesaikan maupun dibatalkan.</summary>
+    public bool CanForget => State == MoveState.Stuck || (_failed && State is (MoveState.Interrupted or MoveState.AwaitingConfirm));
+
+    /// <summary>Tidak menghapus apa pun; user diberi tahu folder mana saja yang tersisa.</summary>
+    public async Task ForgetAsync()
+    {
+        var record = _record!;
+        if (!await TryAsync(_mover.Forget)) return;
+        var left = new[] { record.Source, record.Destination, record.Backup }.Where(Path.Exists);
+        Finish("Tidak ada yang dihapus. Folder yang tersisa:\n" + string.Join("\n", left) +
+            "\nCek lokasi game di Atur game.");
+    }
+
     private async Task TransferAsync(Func<IProgress<MoveProgress>, CancellationToken, Task<MoveRecord?>> transfer)
     {
         Message = null;
@@ -170,7 +188,7 @@ public sealed class MoveGameViewModel : ViewModelBase
         {
             AfterFailure("Pemindahan dibatalkan. Game tetap di lokasi lama.");
         }
-        catch (Exception e) when (IsExpected(e))
+        catch (Exception e) when (GameMover.IsExpected(e))
         {
             AfterFailure(Describe(e));
         }
@@ -185,8 +203,9 @@ public sealed class MoveGameViewModel : ViewModelBase
     {
         MoveRecord? pending = null;
         try { pending = _mover.RecoverSwap(); }
-        catch (Exception e) when (IsExpected(e)) { message += " " + Describe(e); }
+        catch (Exception e) when (GameMover.IsExpected(e)) { message += " " + Describe(e); }
 
+        _failed = true;
         if (pending is not null) Adopt(pending);
         else
         {
@@ -207,11 +226,12 @@ public sealed class MoveGameViewModel : ViewModelBase
             await Task.Run(action);
             return true;
         }
-        catch (Exception e) when (IsExpected(e))
+        catch (Exception e) when (GameMover.IsExpected(e))
         {
             // Penghapusan yang gagal di tengah mengubah tahapnya: "Kembalikan" tidak boleh aktif lagi.
             try { _record = _mover.RecoverSwap() ?? _record; }
-            catch (Exception inner) when (IsExpected(inner)) { }
+            catch (Exception inner) when (GameMover.IsExpected(inner)) { }
+            _failed = true;
             State = before;
             Message = Describe(e);
             return false;
@@ -242,9 +262,6 @@ public sealed class MoveGameViewModel : ViewModelBase
         _game.MoveRoot(from, to);
         _saveGames();
     }
-
-    private static bool IsExpected(Exception e) =>
-        e is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException;
 
     private static string Describe(Exception e) => e is UnauthorizedAccessException
         ? $"Windows menolak akses ke folder ini. Tutup launcher, lalu klik kanan dan pilih Run as administrator. ({e.Message})"

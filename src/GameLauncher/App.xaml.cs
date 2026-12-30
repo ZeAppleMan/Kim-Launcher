@@ -21,6 +21,15 @@ public partial class App : Application
         }
 
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher");
-        new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc(), new GameMover(new MoveJournal(data))).Show();
+        try
+        {
+            new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc(), new GameMover(new MoveJournal(data))).Show();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            // Misalnya games.json sedang dikunci program lain: jangan menimpanya dengan daftar baru.
+            MessageBox.Show($"Data launcher tidak bisa dibaca.\n\n{error.Message}", "Game Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown();
+        }
     }
 }
