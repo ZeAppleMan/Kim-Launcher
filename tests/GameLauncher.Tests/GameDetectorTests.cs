@@ -81,4 +81,12 @@ public class GameDetectorTests
         Assert.Equal(["genshin", "endfield", "silver-palace"], games.Select(g => g.Template.Id));
         Assert.All(games, g => Assert.Empty(g.Roots));
     }
+
+    [Fact]
+    public void Detect_SilverPalace_PlaysThroughOfficialLauncher()
+    {
+        var modes = new GameDetector([], (_, _) => null).Detect().ToDictionary(g => g.Template.Id, g => g.Template.Mode);
+        Assert.Equal(Models.LaunchMode.OfficialLauncher, modes["silver-palace"]);
+        Assert.Equal(Models.LaunchMode.Direct, modes["genshin"]);
+    }
 }

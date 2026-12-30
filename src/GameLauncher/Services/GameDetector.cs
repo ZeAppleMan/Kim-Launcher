@@ -38,6 +38,8 @@ public sealed class GameDetector(IEnumerable<string> driveRoots, Func<string, st
                 Id = "silver-palace", Name = "Silver Palace", ProcessName = "SilverPalaceClient-Win64-Shipping",
                 LauncherPath = LauncherIn(Path.Combine(programFiles, "SilverPalaceLauncherGlobal"), "Launcher.exe"),
                 LauncherProcessNames = ["SilverPalaceLauncherGlobal"],
+                // Kalau exe-nya dibuka langsung, game menutup diri saat baru mulai.
+                Mode = LaunchMode.OfficialLauncher,
             }, "SilverPalaceClient.exe", null, "Silver Palace"),
         ];
     }
