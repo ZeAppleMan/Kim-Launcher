@@ -109,6 +109,15 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true) _viewModel.SetBackground(dialog.FileName);
     }
 
+    private void ChangeIcon(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Title = T("Pilih logo game"), Filter = GameIcons.FileFilter };
+        if (dialog.ShowDialog(this) != true) return;
+        if (GameIcons.ForThisPc.Load(dialog.FileName) is null)
+            _viewModel.Message = T("{0} tidak bisa dipakai sebagai logo.", Path.GetFileName(dialog.FileName));
+        else _viewModel.SetIcon(dialog.FileName);
+    }
+
     private void OpenMove(object sender, RoutedEventArgs e)
     {
         if (_viewModel.BeginMove() is { } move) new MoveGameDialog(move) { Owner = this }.ShowDialog();

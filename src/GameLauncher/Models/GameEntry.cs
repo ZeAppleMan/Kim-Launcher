@@ -20,6 +20,9 @@ public sealed class GameEntry
     public string? LauncherArguments { get; set; }
     public string[] LauncherProcessNames { get; set; } = [];
     public string? BackgroundPath { get; set; }
+
+    /// <summary>Logo pilihan user; null berarti memakai ikon dari exe.</summary>
+    public string? IconPath { get; set; }
     public LaunchMode Mode { get; set; }
     public TimeSpan Playtime { get; set; }
     public DateTimeOffset? LastPlayed { get; set; }

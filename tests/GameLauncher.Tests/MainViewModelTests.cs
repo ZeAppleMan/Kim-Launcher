@@ -163,6 +163,23 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void SetIcon_SavesAndFallsBackToExe()
+    {
+        var vm = Create(Installed());
+        var exe = vm.SelectedGame!.ExePath;
+        Assert.Equal(exe, vm.SelectedGame.IconSource);
+        vm.SetIcon(@"C:\logo.png");
+        Assert.Equal(@"C:\logo.png", _store.Load().Single().IconPath);
+        Assert.Equal(@"C:\logo.png", vm.SelectedGame.IconSource);
+
+        var edited = vm.SelectedGame.Entry.Clone();
+        edited.IconPath = null;
+        vm.ApplySettings(vm.SelectedGame, edited);
+        Assert.Null(_store.Load().Single().IconPath);
+        Assert.Equal(exe, vm.SelectedGame.IconSource);
+    }
+
+    [Fact]
     public void AnyGameRunning_FollowsProcesses()
     {
         var vm = Create(Installed());

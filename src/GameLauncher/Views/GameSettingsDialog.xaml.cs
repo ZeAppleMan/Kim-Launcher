@@ -24,6 +24,9 @@ public partial class GameSettingsDialog : Window
     private void PickBackground(object sender, RoutedEventArgs e) =>
         PickFile(BackgroundView.FileFilter, path => Edited.BackgroundPath = path);
 
+    private void PickIcon(object sender, RoutedEventArgs e) => PickFile(GameIcons.FileFilter, path => Edited.IconPath = path);
+    private void ClearIcon(object sender, RoutedEventArgs e) => Change(() => Edited.IconPath = null);
+
     private void ClearBackground(object sender, RoutedEventArgs e) => Change(() => Edited.BackgroundPath = null);
 
     private void PickRoot(object sender, RoutedEventArgs e)

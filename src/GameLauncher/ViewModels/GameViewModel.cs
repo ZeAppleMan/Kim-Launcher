@@ -13,6 +13,7 @@ public sealed class GameViewModel(GameEntry entry) : ViewModelBase
     public string Name => Entry.Name;
     public string ExePath => Entry.ExePath;
     public string? BackgroundPath => Entry.BackgroundPath;
+    public string IconSource => Entry.IconPath ?? Entry.ExePath;
     public GameState State { get; private set; }
     private bool _exeExists;
 
@@ -50,7 +51,7 @@ public sealed class GameViewModel(GameEntry entry) : ViewModelBase
             ? File.Exists(Entry.LauncherPath) && (_exeExists || Entry.ExePath.Length == 0)
             : _exeExists;
         State = running ? GameState.Running : ready ? GameState.Ready : GameState.NotFound;
-        if (_exeExists != exeExisted) Notify(nameof(ExePath)); // ikonnya bisa diambil lagi
+        if (_exeExists != exeExisted) Notify(nameof(IconSource)); // ikonnya bisa diambil lagi
         foreach (var name in new[] { nameof(State), nameof(StatusText), nameof(PlaytimeText), nameof(LastPlayedText) }) Notify(name);
     }
 

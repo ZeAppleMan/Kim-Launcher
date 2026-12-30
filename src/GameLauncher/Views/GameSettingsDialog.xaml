@@ -45,6 +45,13 @@
                 <TextBlock Text="{v:T 'Argumen launcher resmi'}" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding LauncherArguments}" AutomationProperties.Name="{v:T 'Argumen launcher resmi'}" />
 
+                <TextBlock Text="{v:T 'Logo (kosong berarti ikon bawaan game)'}" Style="{StaticResource FieldLabel}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearIcon" />
+                    <Button DockPanel.Dock="Right" Content="{v:T 'Pilih'}" Margin="8,0,0,0" Click="PickIcon" />
+                    <TextBox Text="{Binding IconPath, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Logo" />
+                </DockPanel>
+
                 <TextBlock Text="{v:T 'Background (foto, GIF, atau video)'}" Style="{StaticResource FieldLabel}" />
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearBackground" />

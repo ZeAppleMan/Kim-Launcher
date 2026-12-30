@@ -12,12 +12,10 @@ public abstract class OneWayConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
-public sealed class ExeIconConverter : OneWayConverter
+/// <summary>Logo game dari path file, atau null kalau tidak ada.</summary>
+public sealed class GameIconConverter : OneWayConverter
 {
-    private static readonly ExeIcons Icons = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher", "icons"));
-
-    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => Icons.Load(value as string ?? "");
+    public override object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => GameIcons.ForThisPc.Load(value as string ?? "");
 }
 
 /// <summary>Warna latar bawaan yang tetap untuk tiap game.</summary>

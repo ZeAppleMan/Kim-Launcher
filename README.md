@@ -32,8 +32,9 @@ Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi
 |---|---|
 | **Buka launcher resmi** | Update game. Kim Launcher tidak bisa mengunduh update sendiri. |
 | **⋯** → **Ganti background** | Pilih foto, GIF, atau video |
+| **⋯** → **Ganti logo** | Pilih foto, `.ico`, atau ikon dari `.exe` lain. Salinannya disimpan. |
 | **⋯** → **Pindahkan folder game** | Pindahkan game ke folder atau drive lain |
-| **⋯** → **Atur game** | Ubah lokasi, argumen, background, atau cara Play membuka game |
+| **⋯** → **Atur game** | Ubah lokasi, argumen, logo, background, atau cara Play membuka game |
 | **⋯** → **Hapus dari daftar** | Hapus dari daftar saja. File game tidak ikut terhapus. |
 | **Tambah game** | Tambahkan file `.exe` apa pun |
 | **🌐** di kanan atas | Ganti bahasa: Indonesia atau English |

@@ -33,7 +33,7 @@ public sealed class LanguageTests : IDisposable
     public void NoTextBypassesTranslation()
     {
         var xaml = Sources("*.xaml").SelectMany(s => Regex.Matches(s, @"\b(?:Text|Content|Title|ToolTip|Header|AutomationProperties\.Name)=""([^""{&]+)""").Select(m => m.Groups[1].Value));
-        Assert.Empty(xaml.Except(["Kim Launcher", "Play", "Background"]));
+        Assert.Empty(xaml.Except(["Kim Launcher", "Play", "Background", "Logo"]));
     }
 
     [Fact]

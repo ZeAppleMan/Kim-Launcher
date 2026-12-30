@@ -104,11 +104,22 @@ public sealed class MainViewModel : ViewModelBase
         var entry = game.Entry;
         (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
         (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
+        entry.IconPath = edited.IconPath;
         (entry.LauncherPath, entry.LauncherArguments) = (edited.LauncherPath, edited.LauncherArguments);
         game.Update(_runner.IsGameRunning(entry));
         game.EntryChanged();
         Save();
         Requery();
+    }
+
+    /// <summary>null mengembalikan ikon bawaan game.</summary>
+    public void SetIcon(string? path)
+    {
+        if (SelectedGame is not { } game) return;
+        Message = null;
+        game.Entry.IconPath = path;
+        game.EntryChanged();
+        Save();
     }
 
     /// <summary>null mengembalikan latar bawaan.</summary>

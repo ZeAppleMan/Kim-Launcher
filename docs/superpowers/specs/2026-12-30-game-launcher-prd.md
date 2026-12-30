@@ -36,7 +36,7 @@ Registry (HKCU):
 
 **R6 Waktu main.** Total per game dan kapan terakhir dimainkan. Dihitung selama app terbuka; waktu PC sleep tidak dihitung.
 
-**R7 Pengaturan.** Ubah path, folder root, argumen, mode buka, dan background (foto, GIF, atau video tanpa suara). Animasi berhenti saat jendela diminimalkan, atau saat game jalan dan jendela launcher tidak aktif. Tersimpan setelah app ditutup.
+**R7 Pengaturan.** Ubah path, folder root, argumen, mode buka, logo, dan background (foto, GIF, atau video tanpa suara). Animasi berhenti saat jendela diminimalkan, atau saat game jalan dan jendela launcher tidak aktif. Tersimpan setelah app ditutup.
 
 **R8 Pindah folder.**
 - User memilih folder induk tujuan; nama folder game dipertahankan.

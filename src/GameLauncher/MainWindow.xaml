@@ -41,7 +41,7 @@
                                     <TextBlock Text="{Binding Name, Converter={StaticResource Initial}}" FontSize="18" FontWeight="SemiBold"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource TextMuted}"
                                                Visibility="{Binding Source, ElementName=Icon, Converter={StaticResource Presence}, ConverterParameter=kosong}" />
-                                    <Image x:Name="Icon" Source="{Binding ExePath, Converter={StaticResource ExeIcon}}" RenderOptions.BitmapScalingMode="HighQuality">
+                                    <Image x:Name="Icon" Source="{Binding IconSource, Converter={StaticResource GameIcon}}" RenderOptions.BitmapScalingMode="HighQuality">
                                         <Image.Clip>
                                             <RectangleGeometry Rect="0,0,44,44" RadiusX="12" RadiusY="12" />
                                         </Image.Clip>
@@ -136,6 +136,7 @@
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="GameMenu">
                                         <MenuItem Header="{v:T 'Ganti background'}" Icon="&#xE8B9;" Click="ChangeBackground" />
+                                        <MenuItem Header="{v:T 'Ganti logo'}" Icon="&#xE771;" Click="ChangeIcon" />
                                         <MenuItem Header="{v:T 'Pindahkan folder game'}" Icon="&#xE8DE;" Click="OpenMove" IsEnabled="{Binding HasNoActiveMove}" />
                                         <MenuItem Header="{v:T 'Atur game'}" Icon="&#xE713;" Click="OpenSettings" IsEnabled="{Binding CanEdit}" />
                                         <MenuItem Header="{v:T 'Hapus dari daftar'}" Icon="&#xE74D;" Command="{Binding RemoveGameCommand}" Tag="bahaya" />
