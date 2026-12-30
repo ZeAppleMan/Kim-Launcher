@@ -34,7 +34,7 @@ Registry (HKCU):
 
 **R5 Launcher resmi.** Tombol "Buka launcher resmi" untuk update game.
 
-**R6 Waktu main.** Total per game dan kapan terakhir dimainkan. Dihitung selama app terbuka; waktu PC sleep tidak dihitung.
+**R6 Waktu main.** Total per game dan kapan terakhir dimainkan. Dihitung selama app terbuka; waktu PC sleep tidak dihitung. Saat dibuka, app membaca (tanpa mengubah) total dari Steam dan UserAssist Windows, lalu memakai angka terbesar. User bisa mengisi jamnya sendiri.
 
 **R7 Pengaturan.** Ubah path, folder root, argumen, mode buka, logo, dan background (foto, GIF, atau video tanpa suara). Animasi berhenti saat jendela diminimalkan, atau saat game jalan dan jendela launcher tidak aktif. Tersimpan setelah app ditutup.
 

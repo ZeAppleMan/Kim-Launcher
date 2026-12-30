@@ -180,6 +180,36 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void PastPlaytime_RaisesButNeverLowersOrDoubles()
+    {
+        var game = Installed();
+        game.Playtime = TimeSpan.FromHours(5);
+        var past = new PastPlay(TimeSpan.FromHours(80), T0.AddDays(-1));
+        MainViewModel Open() => new(_store, new GameDetector([], (_, _) => null), new GameRunner(_ => null, _ => false), _ => null, () => null, _ => true, history: _ => past);
+
+        _store.Save([game]);
+        Assert.Equal(TimeSpan.FromHours(80), Open().Games[0].Entry.Playtime);
+        Assert.Equal(T0.AddDays(-1), _store.Load()[0].LastPlayed);
+        Assert.Equal(TimeSpan.FromHours(80), Open().Games[0].Entry.Playtime);
+        past = new PastPlay(TimeSpan.FromHours(1), T0.AddDays(-9));
+        var entry = Open().Games[0].Entry;
+        Assert.Equal((TimeSpan.FromHours(80), (DateTimeOffset?)T0.AddDays(-1)), (entry.Playtime, entry.LastPlayed));
+    }
+
+    [Fact]
+    public void ApplySettings_ChangesPlaytimeOnlyWhenAsked()
+    {
+        var vm = Create(Installed());
+        var game = vm.SelectedGame!;
+        var edited = game.Entry.Clone();
+        game.Entry.Playtime = TimeSpan.FromMinutes(7); // bertambah selama dialog terbuka
+        vm.ApplySettings(game, edited);
+        Assert.Equal(TimeSpan.FromMinutes(7), game.Entry.Playtime);
+        vm.ApplySettings(game, edited, TimeSpan.FromHours(300));
+        Assert.Equal(TimeSpan.FromHours(300), _store.Load().Single().Playtime);
+    }
+
+    [Fact]
     public void AnyGameRunning_FollowsProcesses()
     {
         var vm = Create(Installed());

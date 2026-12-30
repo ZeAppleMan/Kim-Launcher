@@ -24,6 +24,10 @@ public sealed partial class L
         ["Atur game"] = "Game settings",
         ["Hapus dari daftar"] = "Remove from list",
         ["Waktu main"] = "Playtime",
+        ["Angka terbesar dari catatan Kim Launcher, Steam, dan Windows. Bisa diubah di Atur game."] =
+            "The highest figure recorded by Kim Launcher, Steam, and Windows. You can change it in Game settings.",
+        ["Waktu main (jam)"] = "Playtime (hours)",
+        ["Isi waktu main dengan angka, misalnya 120,5."] = "Enter playtime as a number, for example 120.5.",
         ["Terakhir dimainkan"] = "Last played",
         ["Buka launcher resmi"] = "Open official launcher",
         ["Siap"] = "Ready",

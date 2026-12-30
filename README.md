@@ -39,7 +39,14 @@ Endfield dan Silver Palace tidak bisa dibuka langsung dari file `.exe`-nya, jadi
 | **Tambah game** | Tambahkan file `.exe` apa pun |
 | **🌐** di kanan atas | Ganti bahasa: Indonesia atau English |
 
-Waktu main hanya dihitung selama Kim Launcher terbuka.
+### Waktu main
+
+Kim Launcher menghitung waktu main selama launcher ini terbuka. Saat dibuka, launcher juga membaca catatan yang sudah ada, lalu memakai angka terbesar supaya tidak terhitung dua kali:
+
+- **Steam:** total waktu main, untuk game yang dipasang lewat Steam.
+- **Windows (UserAssist):** lama jendela game aktif di layar. Catatan ini sering jauh di bawah waktu main sebenarnya.
+
+Kalau angkanya kurang, isi sendiri di **⋯** → **Atur game** → **Waktu main (jam)**.
 
 ### Background
 
@@ -60,7 +67,7 @@ Folder penghubung hanya bisa dibuat kalau drive **asal** berformat NTFS. Dari dr
 
 ## Akun dan data
 
-Login diurus oleh game masing-masing. Kim Launcher tidak membaca atau menyimpan akun, password, atau token, dan tidak mengakses internet.
+Login diurus oleh game masing-masing. Kim Launcher tidak membaca atau menyimpan akun, password, atau token, dan tidak mengakses internet. Dari Steam dan Windows, yang diambil hanya waktu main dan tanggal terakhir dimainkan.
 
 Pengaturan disimpan di `%APPDATA%\GameLauncher\games.json`. Folder itu masih memakai nama lama supaya pengaturan yang sudah ada tetap terbaca.
 

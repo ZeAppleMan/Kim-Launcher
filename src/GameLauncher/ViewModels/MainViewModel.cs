@@ -16,15 +16,17 @@ public sealed class MainViewModel : ViewModelBase
     private readonly Func<string?> _pickExe;
     private readonly Func<GameViewModel, bool> _confirmRemove;
     private readonly GameMover? _mover;
+    private readonly Func<GameEntry, PastPlay>? _history;
     private readonly PlaytimeTracker _tracker = new();
     private GameViewModel? _selected;
     private string? _message;
     private DateTimeOffset _now, _launchBlockedUntil, _lastSave;
 
     public MainViewModel(GameStore store, GameDetector detector, GameRunner runner,
-        Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove, GameMover? mover = null)
+        Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove, GameMover? mover = null,
+        Func<GameEntry, PastPlay>? history = null)
     {
-        (_store, _runner, _pickExe, _confirmRemove, _mover) = (store, runner, pickExe, confirmRemove, mover);
+        (_store, _runner, _pickExe, _confirmRemove, _mover, _history) = (store, runner, pickExe, confirmRemove, mover, history);
         PlayCommand = new RelayCommand(Play, CanPlay);
         OpenLauncherCommand = new RelayCommand(OpenLauncher, () => SelectedGame?.Entry.LauncherPath is not null && !IsMoving(SelectedGame));
         AddGameCommand = new RelayCommand(AddGame);
@@ -34,7 +36,8 @@ public sealed class MainViewModel : ViewModelBase
         var entries = saved.Count > 0 ? saved : detector.Detect().Select(d => ToEntry(d, chooseRoot)).ToList();
         Games = new(entries.Select(e => new GameViewModel(e)));
         SelectedGame = Games.FirstOrDefault();
-        if (saved.Count == 0) Save();
+        var raised = Games.Count(g => AddHistory(g.Entry)) > 0;
+        if (saved.Count == 0 || raised) Save();
         RecoverMove();
     }
 
@@ -98,13 +101,14 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Memakai hasil edit dari dialog pengaturan. Waktu main tetap milik app.</summary>
-    public void ApplySettings(GameViewModel game, GameEntry edited)
+    /// <summary>Memakai hasil edit dari dialog pengaturan. Waktu main hanya berubah kalau user mengisinya.</summary>
+    public void ApplySettings(GameViewModel game, GameEntry edited, TimeSpan? playtime = null)
     {
         var entry = game.Entry;
         (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
         (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
         entry.IconPath = edited.IconPath;
+        if (playtime is { } time) entry.Playtime = time;
         (entry.LauncherPath, entry.LauncherArguments) = (edited.LauncherPath, edited.LauncherArguments);
         game.Update(_runner.IsGameRunning(entry));
         game.EntryChanged();
@@ -179,6 +183,17 @@ public sealed class MainViewModel : ViewModelBase
         Requery();
     }
 
+    /// <summary>Memakai angka terbesar, bukan jumlahnya: Steam dan Windows ikut mencatat waktu yang sama.</summary>
+    private bool AddHistory(GameEntry entry)
+    {
+        if (_history?.Invoke(entry) is not { } past) return false;
+        var last = PlaytimeHistory.Later(entry.LastPlayed, past.LastPlayed);
+        if (past.Time <= entry.Playtime && last == entry.LastPlayed) return false;
+        if (past.Time > entry.Playtime) entry.Playtime = past.Time;
+        entry.LastPlayed = last;
+        return true;
+    }
+
     private bool IsBusy(GameEntry entry) => _runner.IsGameRunning(entry) || _runner.IsLauncherRunning(entry);
     private bool IsMoving(GameViewModel game) => ActiveMove is { State: MoveState.Working } move && move.Game == game.Entry;
 
@@ -218,6 +233,7 @@ public sealed class MainViewModel : ViewModelBase
                 Id = Guid.NewGuid().ToString("N"), Name = name,
             });
             game.Entry.UseExe(exe);
+            AddHistory(game.Entry);
             game.Update(_runner.IsGameRunning(game.Entry));
             Games.Add(game);
             Save();

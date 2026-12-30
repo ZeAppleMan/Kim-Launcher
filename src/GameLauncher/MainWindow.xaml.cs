@@ -22,7 +22,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         DarkTitleBar.Apply(this);
         _language = language;
-        var viewModel = _viewModel = new MainViewModel(store, detector, runner, ChooseRootDialog.Ask, PickExe, ConfirmRemove, mover);
+        var viewModel = _viewModel = new MainViewModel(store, detector, runner, ChooseRootDialog.Ask, PickExe, ConfirmRemove, mover,
+            PlaytimeHistory.ForThisPc().Find);
         Hero.Failed += path => viewModel.Message =
             T("{0} tidak bisa ditampilkan Windows. Untuk video, coba MP4 (H.264).", Path.GetFileName(path));
         DataContext = viewModel;
@@ -127,7 +128,7 @@ public partial class MainWindow : Window
     {
         var game = _viewModel.SelectedGame!;
         var dialog = new GameSettingsDialog(game.Entry) { Owner = this };
-        if (dialog.ShowDialog() == true) _viewModel.ApplySettings(game, dialog.Edited);
+        if (dialog.ShowDialog() == true) _viewModel.ApplySettings(game, dialog.Edited, dialog.NewPlaytime);
     }
 
     private bool ConfirmClose() => _viewModel.ActiveMove?.State != MoveState.Working || ConfirmDialog.Ask(this, T("Tutup launcher"),
