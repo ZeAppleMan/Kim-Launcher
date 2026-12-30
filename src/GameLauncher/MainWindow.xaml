@@ -65,8 +65,19 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Hapus dari daftar" Command="{Binding RemoveGameCommand}" />
+                <StackPanel>
+                    <Border Background="{StaticResource Raised}" CornerRadius="8" Padding="16,8" Margin="0,0,0,16"
+                            Visibility="{Binding HasActiveMove, Converter={StaticResource Presence}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Lihat" Margin="16,0,0,0" Style="{StaticResource PrimaryButton}" Click="OpenMove" />
+                            <TextBlock Text="{Binding ActiveMove.Summary}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="Pindahkan" Click="OpenMove" IsEnabled="{Binding HasNoActiveMove}" />
+                        <Button Content="Atur game" Margin="8,0,0,0" Click="OpenSettings" IsEnabled="{Binding CanEdit}" />
+                        <Button Content="Hapus dari daftar" Margin="8,0,0,0" Command="{Binding RemoveGameCommand}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Grid Grid.Row="2">

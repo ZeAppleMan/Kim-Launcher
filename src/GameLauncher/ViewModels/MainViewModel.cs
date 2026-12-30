@@ -14,25 +14,27 @@ public sealed class MainViewModel : ViewModelBase
     private readonly GameRunner _runner;
     private readonly Func<string?> _pickExe;
     private readonly Func<GameViewModel, bool> _confirmRemove;
+    private readonly GameMover? _mover;
     private readonly PlaytimeTracker _tracker = new();
     private GameViewModel? _selected;
     private string? _message;
     private DateTimeOffset _now, _launchBlockedUntil, _lastSave;
 
     public MainViewModel(GameStore store, GameDetector detector, GameRunner runner,
-        Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove)
+        Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove, GameMover? mover = null)
     {
-        (_store, _runner, _pickExe, _confirmRemove) = (store, runner, pickExe, confirmRemove);
+        (_store, _runner, _pickExe, _confirmRemove, _mover) = (store, runner, pickExe, confirmRemove, mover);
         PlayCommand = new RelayCommand(Play, CanPlay);
-        OpenLauncherCommand = new RelayCommand(OpenLauncher, () => SelectedGame?.Entry.LauncherPath is not null);
+        OpenLauncherCommand = new RelayCommand(OpenLauncher, () => SelectedGame?.Entry.LauncherPath is not null && !IsMoving(SelectedGame));
         AddGameCommand = new RelayCommand(AddGame);
-        RemoveGameCommand = new RelayCommand(RemoveGame, () => SelectedGame is not null);
+        RemoveGameCommand = new RelayCommand(RemoveGame, () => CanEdit);
 
         var saved = store.Load();
         var entries = saved.Count > 0 ? saved : detector.Detect().Select(d => ToEntry(d, chooseRoot)).ToList();
         Games = new(entries.Select(e => new GameViewModel(e)));
         SelectedGame = Games.FirstOrDefault();
         if (saved.Count == 0) Save();
+        RecoverMove();
     }
 
     public ObservableCollection<GameViewModel> Games { get; }
@@ -40,6 +42,14 @@ public sealed class MainViewModel : ViewModelBase
     public RelayCommand OpenLauncherCommand { get; }
     public RelayCommand AddGameCommand { get; }
     public RelayCommand RemoveGameCommand { get; }
+
+    /// <summary>Pemindahan yang sedang jalan atau belum diselesaikan. Hanya satu dalam satu waktu.</summary>
+    public MoveGameViewModel? ActiveMove { get; private set; }
+    public bool HasActiveMove => ActiveMove is { State: not (MoveState.Choosing or MoveState.Done) };
+    public bool HasNoActiveMove => !HasActiveMove;
+
+    /// <summary>Pengaturan dikunci selama folder game ini belum selesai dipindah.</summary>
+    public bool CanEdit => SelectedGame is { } game && !(HasActiveMove && ActiveMove!.Game == game.Entry);
 
     public GameViewModel? SelectedGame
     {
@@ -86,7 +96,63 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    private bool CanPlay() => SelectedGame?.State == GameState.Ready && _now >= _launchBlockedUntil;
+    /// <summary>Memakai hasil edit dari dialog pengaturan. Waktu main tetap milik app.</summary>
+    public void ApplySettings(GameViewModel game, GameEntry edited)
+    {
+        var entry = game.Entry;
+        (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
+        (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
+        (entry.LauncherPath, entry.LauncherArguments) = (edited.LauncherPath, edited.LauncherArguments);
+        game.Update(_runner.IsGameRunning(entry));
+        game.EntryChanged();
+        Save();
+        Requery();
+    }
+
+    /// <summary>Pemindahan yang belum selesai, atau yang baru untuk game terpilih.</summary>
+    public MoveGameViewModel? BeginMove()
+    {
+        if (HasActiveMove) return ActiveMove;
+        if (_mover is null || SelectedGame is not { } game) return null;
+        SetActiveMove(new MoveGameViewModel(_mover, game.Entry, () => IsBusy(game.Entry), Save));
+        return ActiveMove;
+    }
+
+    private void RecoverMove()
+    {
+        try
+        {
+            if (_mover?.RecoverSwap() is not { } record) return;
+            var entry = Games.FirstOrDefault(g => g.Entry.Id == record.GameId)?.Entry;
+            SetActiveMove(new MoveGameViewModel(_mover, entry, () => entry is not null && IsBusy(entry), Save, record));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Message = $"Pemindahan yang terputus tidak bisa diperiksa: {e.Message}";
+        }
+    }
+
+    private void SetActiveMove(MoveGameViewModel move)
+    {
+        ActiveMove = move;
+        move.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != "") return; // perubahan status, bukan progress
+            Notify(nameof(HasActiveMove));
+            Notify(nameof(HasNoActiveMove));
+            Games.FirstOrDefault(g => g.Entry == move.Game)?.EntryChanged();
+            Requery();
+        };
+        Notify(nameof(ActiveMove));
+        Notify(nameof(HasActiveMove));
+        Notify(nameof(HasNoActiveMove));
+        Requery();
+    }
+
+    private bool IsBusy(GameEntry entry) => _runner.IsGameRunning(entry) || _runner.IsLauncherRunning(entry);
+    private bool IsMoving(GameViewModel game) => ActiveMove is { State: MoveState.Working } move && move.Game == game.Entry;
+
+    private bool CanPlay() => SelectedGame?.State == GameState.Ready && !IsMoving(SelectedGame) && _now >= _launchBlockedUntil;
 
     private void Play()
     {
@@ -119,9 +185,9 @@ public sealed class MainViewModel : ViewModelBase
             var name = Path.GetFileNameWithoutExtension(exe);
             game = new GameViewModel(new GameEntry
             {
-                Id = Guid.NewGuid().ToString("N"), Name = name, ProcessName = name,
-                ExePath = exe, RootPath = Path.GetDirectoryName(exe)!,
+                Id = Guid.NewGuid().ToString("N"), Name = name,
             });
+            game.Entry.UseExe(exe);
             game.Update(_runner.IsGameRunning(game.Entry));
             Games.Add(game);
             Save();
@@ -144,6 +210,7 @@ public sealed class MainViewModel : ViewModelBase
         PlayCommand.Requery();
         OpenLauncherCommand.Requery();
         RemoveGameCommand.Requery();
+        Notify(nameof(CanEdit));
     }
 
     private static GameEntry ToEntry(DetectedGame found, Func<DetectedGame, string?> chooseRoot)

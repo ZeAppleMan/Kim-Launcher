@@ -6,6 +6,7 @@
     <v:HeroBrushConverter x:Key="HeroBrush" />
     <v:PresenceConverter x:Key="Presence" />
     <v:InitialConverter x:Key="Initial" />
+    <v:StateConverter x:Key="In" />
 
     <SolidColorBrush x:Key="Surface" Color="#101319" />
     <SolidColorBrush x:Key="Panel" Color="#171B23" />
@@ -89,6 +90,18 @@
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
+    <Style TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="MinHeight" Value="32" />
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource TextMuted}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Margin" Value="0,14,0,4" />
+    </Style>
+
     <Style TargetType="ProgressBar">
         <Setter Property="Height" Value="8" />
         <Setter Property="Background" Value="{StaticResource Raised}" />
@@ -124,6 +137,27 @@
                             <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Text}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ScrollBar">
+        <Setter Property="Width" Value="10" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track.Thumb>
+                            <Thumb>
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="{StaticResource Line}" CornerRadius="5" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track.Thumb>
+                    </Track>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

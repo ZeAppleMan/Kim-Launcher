@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text.Json;
 using GameLauncher.Models;
 
 namespace GameLauncher.Services;
@@ -68,7 +69,7 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
             if (!same && facts.FreeBytes - SpareBytes < bytes) return Reject("Ruang di drive tujuan tidak cukup.");
             return plan;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
             return Reject($"Folder tidak bisa diperiksa: {e.Message}");
         }
@@ -112,6 +113,12 @@ public sealed class GameMover(MoveJournal journal, Func<string, string, bool>? s
     public MoveRecord? RecoverSwap()
     {
         var record = journal.Load();
+        if (record is { Stage: MoveStage.AwaitingConfirm } && IsRealFolder(record.Source)
+            && (record.SameVolume ? !IsRealFolder(record.Destination) : !Path.Exists(record.Backup)))
+        {
+            journal.Clear(); // Restore sudah selesai sebelum app mati.
+            return null;
+        }
         if (record is not { Stage: MoveStage.Swapping }) return record;
 
         if (record.Linked && LinksToDestination(record)) return SaveStage(record, MoveStage.AwaitingConfirm);

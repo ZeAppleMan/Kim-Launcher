@@ -98,3 +98,10 @@ public sealed class InitialConverter : OneWayConverter
     public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is string { Length: > 0 } name ? name[..1].ToUpper(culture) : "?";
 }
+
+/// <summary>Terlihat kalau nilai enum ada di parameter, misalnya "Working|Stuck".</summary>
+public sealed class StateConverter : OneWayConverter
+{
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        (parameter as string ?? "").Split('|').Contains(value?.ToString()) ? Visibility.Visible : Visibility.Collapsed;
+}

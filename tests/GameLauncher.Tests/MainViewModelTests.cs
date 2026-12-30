@@ -135,6 +135,35 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
+    public void ApplySettings_SavesEditsAndKeepsPlaytime()
+    {
+        var game = Installed();
+        game.Playtime = TimeSpan.FromHours(3);
+        var vm = Create(game);
+        var edit = vm.SelectedGame!.Entry.Clone();
+        edit.Name = "Baru";
+        edit.Arguments = "-dx12";
+        edit.Playtime = TimeSpan.Zero; // waktu main bertambah selama dialog terbuka: jangan ditimpa
+
+        vm.ApplySettings(vm.SelectedGame, edit);
+
+        var saved = _store.Load().Single();
+        Assert.Equal(("Baru", "-dx12", TimeSpan.FromHours(3)), (saved.Name, saved.Arguments, saved.Playtime));
+    }
+
+    [Fact]
+    public void UseExe_UpdatesDerivedFieldsOnlyWhenNeeded()
+    {
+        var game = new GameEntry { ExePath = @"E:\Silver Palace\SilverPalaceClient.exe", RootPath = @"E:\Silver Palace", ProcessName = "SilverPalaceClient-Win64-Shipping" };
+        game.UseExe(@"H:\Silver Palace\SilverPalaceClient.exe");
+        Assert.Equal((@"H:\Silver Palace", "SilverPalaceClient-Win64-Shipping"), (game.RootPath, game.ProcessName));
+
+        var manual = new GameEntry { ExePath = @"E:\A\a.exe", RootPath = @"E:\A", ProcessName = "a" };
+        manual.UseExe(@"E:\A\bin\b.exe");
+        Assert.Equal((@"E:\A", "b"), (manual.RootPath, manual.ProcessName));
+    }
+
+    [Fact]
     public void Refresh_SavesPlaytimeWhenGameStops()
     {
         var vm = Create(Installed());

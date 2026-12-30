@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace GameLauncher.Models;
 
 public enum LaunchMode { Direct, OfficialLauncher }
@@ -21,4 +23,26 @@ public sealed class GameEntry
     public LaunchMode Mode { get; set; }
     public TimeSpan Playtime { get; set; }
     public DateTimeOffset? LastPlayed { get; set; }
+
+    public GameEntry Clone() => (GameEntry)MemberwiseClone();
+
+    /// <summary>Mengganti exe. Folder root dan nama proses ikut berubah hanya kalau tidak cocok lagi.</summary>
+    public void UseExe(string path)
+    {
+        var folder = Path.GetDirectoryName(path)!;
+        var insideRoot = RootPath.Length > 0 && path.StartsWith(
+            Path.TrimEndingDirectorySeparator(RootPath) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (!insideRoot) RootPath = folder;
+        if (ProcessName.Length == 0 || ProcessName == Path.GetFileNameWithoutExtension(ExePath))
+            ProcessName = Path.GetFileNameWithoutExtension(path);
+        ExePath = path;
+    }
+
+    /// <summary>Menyesuaikan path setelah folder game pindah.</summary>
+    public void MoveRoot(string from, string to)
+    {
+        if (!string.Equals(Path.TrimEndingDirectorySeparator(RootPath), from, StringComparison.OrdinalIgnoreCase)) return;
+        ExePath = Path.Combine(to, Path.GetRelativePath(RootPath, ExePath));
+        RootPath = to;
+    }
 }

@@ -500,6 +500,18 @@ public sealed class GameMoverTests : IDisposable
         Assert.Null(_journal.Load());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecoverSwap_RestoreAlreadyFinished_ClearsJournal(bool sameVolume)
+    {
+        var record = await Move(sameVolume);
+        Mover(sameVolume).Restore(record);
+        _journal.Save(record); // app mati tepat sebelum journal dihapus
+        Assert.Null(Mover(sameVolume).RecoverSwap());
+        Assert.Null(_journal.Load());
+    }
+
     [Fact]
     public async Task Restore_HalfDeletedBackup_Refused()
     {

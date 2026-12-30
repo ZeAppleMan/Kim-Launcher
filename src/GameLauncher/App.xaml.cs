@@ -21,6 +21,6 @@ public partial class App : Application
         }
 
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "GameLauncher");
-        new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc()).Show();
+        new MainWindow(new GameStore(data), GameDetector.ForThisPc(), GameRunner.ForThisPc(), new GameMover(new MoveJournal(data))).Show();
     }
 }
