@@ -197,16 +197,16 @@ public sealed class MainViewModelTests : IDisposable
     }
 
     [Fact]
-    public void ApplySettings_ChangesPlaytimeOnlyWhenAsked()
+    public void ApplySettings_NeverChangesPlaytime()
     {
         var vm = Create(Installed());
         var game = vm.SelectedGame!;
         var edited = game.Entry.Clone();
-        game.Entry.Playtime = TimeSpan.FromMinutes(7); // bertambah selama dialog terbuka
+        game.Entry.Playtime = TimeSpan.FromMinutes(7);
+        edited.Playtime = TimeSpan.FromHours(300);
         vm.ApplySettings(game, edited);
         Assert.Equal(TimeSpan.FromMinutes(7), game.Entry.Playtime);
-        vm.ApplySettings(game, edited, TimeSpan.FromHours(300));
-        Assert.Equal(TimeSpan.FromHours(300), _store.Load().Single().Playtime);
+        Assert.Equal(TimeSpan.FromMinutes(7), _store.Load().Single().Playtime);
     }
 
     [Fact]

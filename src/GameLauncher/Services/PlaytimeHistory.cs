@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.Security;
 using System.Text.RegularExpressions;
@@ -16,7 +15,6 @@ public sealed record PastPlay(TimeSpan Time, DateTimeOffset? LastPlayed);
 public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerable<(string Path, byte[] Data)>> windowsUsage)
 {
     private const string UsageKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist";
-    private const double MaxHours = 200_000;
     private static readonly PastPlay None = new(TimeSpan.Zero, null);
 
     public static PlaytimeHistory ForThisPc() => new(ReadSteamFolder(), ReadWindowsUsage);
@@ -28,12 +26,6 @@ public sealed partial class PlaytimeHistory(string? steamFolder, Func<IEnumerabl
     }
 
     public static DateTimeOffset? Later(DateTimeOffset? a, DateTimeOffset? b) => a is null || b > a ? b : a;
-
-    /// <summary>Jam dari isian user, dengan koma atau titik; null kalau bukan angka yang masuk akal.</summary>
-    public static TimeSpan? ParseHours(string text) =>
-        double.TryParse(text.Trim().Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var hours) && hours <= MaxHours
-            ? TimeSpan.FromHours(hours)
-            : null;
 
     private PastPlay FromSteam(GameEntry game)
     {

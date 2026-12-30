@@ -115,7 +115,7 @@
                         <TextBlock Text="{Binding SelectedGame.Name}" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="48" FontWeight="Bold"
                                    TextWrapping="Wrap" MaxHeight="132" TextTrimming="CharacterEllipsis" Margin="0,8,0,0" />
                         <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <StackPanel Margin="0,0,40,0" Background="Transparent" ToolTip="{v:T 'Angka terbesar dari catatan Kim Launcher, Steam, dan Windows. Bisa diubah di Atur game.'}">
+                            <StackPanel Margin="0,0,40,0" Background="Transparent" ToolTip="{v:T 'Angka terbesar dari catatan Kim Launcher, Steam, dan Windows.'}">
                                 <TextBlock Text="{v:T 'Waktu main'}" FontSize="12" Foreground="{StaticResource TextMuted}" />
                                 <TextBlock Text="{Binding SelectedGame.PlaytimeText}" FontSize="15" FontWeight="SemiBold" Margin="0,2,0,0" />
                             </StackPanel>

@@ -46,7 +46,7 @@ Kim Launcher menghitung waktu main selama launcher ini terbuka. Saat dibuka, lau
 - **Steam:** total waktu main, untuk game yang dipasang lewat Steam.
 - **Windows (UserAssist):** lama jendela game aktif di layar. Catatan ini sering jauh di bawah waktu main sebenarnya.
 
-Kalau angkanya kurang, isi sendiri di **⋯** → **Atur game** → **Waktu main (jam)**.
+Waktu main tidak bisa diubah dari aplikasi, supaya angkanya selalu berasal dari catatan.
 
 ### Background
 

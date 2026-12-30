@@ -101,14 +101,13 @@ public sealed class MainViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Memakai hasil edit dari dialog pengaturan. Waktu main hanya berubah kalau user mengisinya.</summary>
-    public void ApplySettings(GameViewModel game, GameEntry edited, TimeSpan? playtime = null)
+    /// <summary>Memakai hasil edit dari dialog pengaturan. Waktu main tidak ikut, karena hanya boleh berasal dari catatan.</summary>
+    public void ApplySettings(GameViewModel game, GameEntry edited)
     {
         var entry = game.Entry;
         (entry.Name, entry.ExePath, entry.RootPath, entry.Arguments) = (edited.Name, edited.ExePath, edited.RootPath, edited.Arguments);
         (entry.ProcessName, entry.Mode, entry.BackgroundPath) = (edited.ProcessName, edited.Mode, edited.BackgroundPath);
         entry.IconPath = edited.IconPath;
-        if (playtime is { } time) entry.Playtime = time;
         (entry.LauncherPath, entry.LauncherArguments) = (edited.LauncherPath, edited.LauncherArguments);
         game.Update(_runner.IsGameRunning(entry));
         game.EntryChanged();

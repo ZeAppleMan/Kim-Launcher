@@ -45,9 +45,6 @@
                 <TextBlock Text="{v:T 'Argumen launcher resmi'}" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding LauncherArguments}" AutomationProperties.Name="{v:T 'Argumen launcher resmi'}" />
 
-                <TextBlock Text="{v:T 'Waktu main (jam)'}" Style="{StaticResource FieldLabel}" />
-                <TextBox x:Name="Hours" AutomationProperties.Name="{v:T 'Waktu main (jam)'}" />
-
                 <TextBlock Text="{v:T 'Logo (kosong berarti ikon bawaan game)'}" Style="{StaticResource FieldLabel}" />
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearIcon" />

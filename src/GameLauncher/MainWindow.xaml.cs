@@ -128,7 +128,7 @@ public partial class MainWindow : Window
     {
         var game = _viewModel.SelectedGame!;
         var dialog = new GameSettingsDialog(game.Entry) { Owner = this };
-        if (dialog.ShowDialog() == true) _viewModel.ApplySettings(game, dialog.Edited, dialog.NewPlaytime);
+        if (dialog.ShowDialog() == true) _viewModel.ApplySettings(game, dialog.Edited);
     }
 
     private bool ConfirmClose() => _viewModel.ActiveMove?.State != MoveState.Working || ConfirmDialog.Ask(this, T("Tutup launcher"),

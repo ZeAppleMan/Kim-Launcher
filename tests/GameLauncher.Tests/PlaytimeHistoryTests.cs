@@ -71,16 +71,4 @@ public sealed class PlaytimeHistoryTests : IDisposable
         Assert.Equal((TimeSpan.FromHours(2), (DateTimeOffset?)last), (past.Time, past.LastPlayed));
         Assert.Equal(TimeSpan.Zero, new PlaytimeHistory(null, () => throw new IOException()).Find(game).Time);
     }
-
-    [Theory]
-    [InlineData("120", 120.0)]
-    [InlineData("1,5", 1.5)]
-    [InlineData(" 1.5 ", 1.5)]
-    [InlineData("0", 0.0)]
-    [InlineData("-1", null)]
-    [InlineData("abc", null)]
-    [InlineData("", null)]
-    [InlineData("9999999", null)]
-    public void ParseHours_AcceptsBothSeparators(string text, double? hours) =>
-        Assert.Equal(hours is { } h ? TimeSpan.FromHours(h) : null, PlaytimeHistory.ParseHours(text));
 }
