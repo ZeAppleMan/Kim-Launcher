@@ -6,7 +6,7 @@
         Style="{StaticResource DialogWindow}" WindowStartupLocation="CenterOwner">
     <DockPanel Margin="24,12,12,24">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,12,0">
-            <TextBlock x:Name="Problem" Foreground="{StaticResource Bad}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <TextBlock x:Name="Problem" Foreground="{DynamicResource Bad}" VerticalAlignment="Center" Margin="0,0,16,0" />
             <Button Content="{v:T 'Batal'}" IsCancel="True" Style="{StaticResource QuietButton}" />
             <Button Content="{v:T 'Simpan'}" IsDefault="True" Margin="8,0,0,0" Style="{StaticResource PrimaryButton}" Click="Accept" />
         </StackPanel>
@@ -14,6 +14,40 @@
             <StackPanel Margin="0,0,12,0">
                 <TextBlock Text="{v:T 'Nama'}" Style="{StaticResource FieldLabel}" />
                 <TextBox Text="{Binding Name}" AutomationProperties.Name="{v:T 'Nama'}" />
+
+                <TextBlock Text="{v:T 'Banner'}" FontSize="16" FontWeight="SemiBold" Margin="0,22,0,2" />
+                <TextBlock Text="{v:T 'Maksimal 5 foto dan 1 video, bergantian tiap 10 detik. Kosong berarti gambar otomatis.'}" Foreground="{DynamicResource TextMuted}"
+                           FontSize="13" TextWrapping="Wrap" />
+                <TextBlock x:Name="PhotoLabel" Style="{StaticResource FieldLabel}" />
+                <ItemsControl x:Name="Photos" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Width="168" Height="96" Margin="0,0,8,8" Background="{DynamicResource Raised}" ToolTip="{Binding Path}">
+                                <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0" />
+                                <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Button Width="30" Height="30" MinHeight="0" Padding="0" Margin="4" HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource GlassButton}"
+                                        Content="&#xE76B;" FontFamily="{StaticResource Icons}" FontSize="11" Tag="{Binding Path}" Click="MovePhoto"
+                                        Visibility="{Binding CanMove, Converter={StaticResource Presence}}"
+                                        ToolTip="{v:T 'Tampilkan lebih dulu'}" AutomationProperties.Name="{v:T 'Tampilkan lebih dulu'}" />
+                                <Button Width="30" Height="30" MinHeight="0" Padding="0" Margin="4" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource GlassButton}"
+                                        Content="&#xE711;" FontFamily="{StaticResource Icons}" FontSize="11" Tag="{Binding Path}" Click="RemovePhoto"
+                                        ToolTip="{v:T 'Hapus foto'}" AutomationProperties.Name="{v:T 'Hapus foto'}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Button x:Name="AddPhotoButton" Content="{v:T 'Tambah foto'}" HorizontalAlignment="Left" Click="AddPhotos" />
+                <TextBlock Text="{v:T 'Video atau GIF'}" Style="{StaticResource FieldLabel}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearVideo" />
+                    <Button DockPanel.Dock="Right" Content="{v:T 'Pilih'}" Margin="8,0,0,0" Click="PickVideo" />
+                    <TextBox x:Name="Video" IsReadOnly="True" AutomationProperties.Name="{v:T 'Video atau GIF'}" />
+                </DockPanel>
 
                 <TextBlock Text="{v:T 'File game (.exe)'}" Style="{StaticResource FieldLabel}" />
                 <DockPanel>
@@ -36,8 +70,8 @@
                 <TextBlock Text="{v:T 'Tombol Play membuka'}" Style="{StaticResource FieldLabel}" />
                 <RadioButton x:Name="Direct" GroupName="Mode" Content="{v:T 'Game langsung'}" />
                 <RadioButton x:Name="Official" GroupName="Mode" Content="{v:T 'Launcher resmi'}" />
-                <CheckBox Content="{v:T 'Klik tombol Play di launcher resmi secara otomatis'}" Margin="0,8,0,0" IsChecked="{Binding AutoPlay}"
-                          Foreground="{StaticResource Text}" IsEnabled="{Binding IsChecked, ElementName=Official}" />
+                <CheckBox Content="{v:T 'Klik tombol Play di launcher resmi secara otomatis (perlu Run as administrator)'}" Margin="0,8,0,0" IsChecked="{Binding AutoPlay}"
+                          Foreground="{DynamicResource Text}" IsEnabled="{Binding IsChecked, ElementName=Official}" />
 
                 <TextBlock Text="{v:T 'Launcher resmi'}" Style="{StaticResource FieldLabel}" />
                 <DockPanel>
@@ -52,13 +86,6 @@
                     <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearIcon" />
                     <Button DockPanel.Dock="Right" Content="{v:T 'Pilih'}" Margin="8,0,0,0" Click="PickIcon" />
                     <TextBox Text="{Binding IconPath, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Logo" />
-                </DockPanel>
-
-                <TextBlock Text="{v:T 'Background (foto, GIF, atau video)'}" Style="{StaticResource FieldLabel}" />
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Content="{v:T 'Hapus'}" Margin="8,0,0,0" Click="ClearBackground" />
-                    <Button DockPanel.Dock="Right" Content="{v:T 'Pilih'}" Margin="8,0,0,0" Click="PickBackground" />
-                    <TextBox Text="{Binding BackgroundPath, Mode=OneWay}" IsReadOnly="True" AutomationProperties.Name="Background" />
                 </DockPanel>
             </StackPanel>
         </ScrollViewer>

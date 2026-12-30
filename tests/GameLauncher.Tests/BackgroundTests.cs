@@ -53,6 +53,46 @@ public class BackgroundTests
         Assert.Equal((924, expectedHeight), (Math.Round(shown.Width), Math.Round(shown.Height)));
     }
 
+    [Fact]
+    public void Banner_KeepsFivePhotosAndOneVideo()
+    {
+        var (photos, video) = Banner.Split("1.png|a.mp4|2.png|1.PNG|3.png|b.gif|4.png|catatan.txt|5.png|6.png");
+        Assert.Equal(["1.png", "2.png", "3.png", "4.png", "5.png"], photos);
+        Assert.Equal("a.mp4", video);
+        Assert.Equal("1.png|2.png|3.png|4.png|5.png|a.mp4", Banner.Join(photos, video));
+        Assert.Null(Banner.Join([], Banner.Split(null).Video));
+    }
+
+    [Theory]
+    [InlineData(BackgroundView.Everything, "a.png,g.gif,b.png,a.png")]
+    [InlineData(BackgroundView.Photos, "a.png,b.png,a.png,b.png")]
+    [InlineData(BackgroundView.Moving, "g.gif,g.gif,g.gif,g.gif")]
+    public void ManyFiles_TakeTurns_FollowingPreference(string preference, string expected)
+    {
+        using var t = new TempDir();
+        var shown = new List<string>();
+        var fallback = "";
+        var ui = new Thread(() =>
+        {
+            foreach (var name in new[] { "a.png", "b.png" })
+            {
+                var png = new PngBitmapEncoder { Frames = { BitmapFrame.Create(BitmapSource.Create(1, 1, 96, 96, PixelFormats.Gray8, null, new byte[1], 1)) } };
+                using var file = File.Create(t.At(name));
+                png.Save(file);
+            }
+            File.WriteAllBytes(t.At("g.gif"), Gif((0, 0, 2, 2, Disposal: 1, Delay: 5, [0, 0, 0, 0])));
+            var view = new BackgroundView { Preference = preference, Source = string.Join('|', t.At("a.png"), t.At("hilang.png"), t.At("g.gif"), t.At("b.png")) };
+            for (var i = 0; i < 4; i++, view.Turn()) shown.Add(Path.GetFileName(view.Showing!));
+            view.Source = t.At(preference == BackgroundView.Photos ? "g.gif" : "a.png");
+            fallback = Path.GetFileName(view.Showing!);
+        });
+        ui.SetApartmentState(ApartmentState.STA);
+        ui.Start();
+        ui.Join();
+        Assert.Equal(expected, string.Join(',', shown));
+        Assert.Equal(preference == BackgroundView.Photos ? "g.gif" : "a.png", fallback); // tidak punya jenisnya: yang ada tetap tampil
+    }
+
     // Palet: 0 merah, 1 hijau, 2 biru, 3 transparan
     [Fact]
     public void Gif_ComposesPartialFramesAndLoops()

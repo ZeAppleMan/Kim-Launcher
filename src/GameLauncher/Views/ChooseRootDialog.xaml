@@ -6,7 +6,7 @@
         Style="{StaticResource DialogWindow}" WindowStartupLocation="CenterScreen" ShowInTaskbar="True">
     <StackPanel Margin="24">
         <TextBlock x:Name="Heading" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
-        <TextBlock Margin="0,8,0,16" Foreground="{StaticResource TextMuted}" TextWrapping="Wrap"
+        <TextBlock Margin="0,8,0,16" Foreground="{DynamicResource TextMuted}" TextWrapping="Wrap"
                    Text="{v:T 'Pilih salinan yang biasa kamu mainkan. Salinan lain tidak dihapus, dan pilihan ini bisa diganti nanti.'}" />
         <ListBox x:Name="Roots" AutomationProperties.Name="{v:T 'Lokasi game'}" />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
