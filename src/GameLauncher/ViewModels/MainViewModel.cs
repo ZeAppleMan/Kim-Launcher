@@ -1,0 +1,157 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using GameLauncher.Models;
+using GameLauncher.Services;
+
+namespace GameLauncher.ViewModels;
+
+public sealed class MainViewModel : ViewModelBase
+{
+    private static readonly TimeSpan LaunchGrace = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan SaveInterval = TimeSpan.FromMinutes(1);
+
+    private readonly GameStore _store;
+    private readonly GameRunner _runner;
+    private readonly Func<string?> _pickExe;
+    private readonly Func<GameViewModel, bool> _confirmRemove;
+    private readonly PlaytimeTracker _tracker = new();
+    private GameViewModel? _selected;
+    private string? _message;
+    private DateTimeOffset _now, _launchBlockedUntil, _lastSave;
+
+    public MainViewModel(GameStore store, GameDetector detector, GameRunner runner,
+        Func<DetectedGame, string?> chooseRoot, Func<string?> pickExe, Func<GameViewModel, bool> confirmRemove)
+    {
+        (_store, _runner, _pickExe, _confirmRemove) = (store, runner, pickExe, confirmRemove);
+        PlayCommand = new RelayCommand(Play, CanPlay);
+        OpenLauncherCommand = new RelayCommand(OpenLauncher, () => SelectedGame?.Entry.LauncherPath is not null);
+        AddGameCommand = new RelayCommand(AddGame);
+        RemoveGameCommand = new RelayCommand(RemoveGame, () => SelectedGame is not null);
+
+        var saved = store.Load();
+        var entries = saved.Count > 0 ? saved : detector.Detect().Select(d => ToEntry(d, chooseRoot)).ToList();
+        Games = new(entries.Select(e => new GameViewModel(e)));
+        SelectedGame = Games.FirstOrDefault();
+        if (saved.Count == 0) Save();
+    }
+
+    public ObservableCollection<GameViewModel> Games { get; }
+    public RelayCommand PlayCommand { get; }
+    public RelayCommand OpenLauncherCommand { get; }
+    public RelayCommand AddGameCommand { get; }
+    public RelayCommand RemoveGameCommand { get; }
+
+    public GameViewModel? SelectedGame
+    {
+        get => _selected;
+        set
+        {
+            if (!Set(ref _selected, value)) return;
+            Message = null;
+            Requery();
+        }
+    }
+
+    /// <summary>Pemberitahuan singkat di bawah tombol Play.</summary>
+    public string? Message { get => _message; set => Set(ref _message, value); }
+
+    /// <summary>Dipanggil berkala: status game, waktu main, dan simpan otomatis.</summary>
+    public void Refresh(DateTimeOffset now)
+    {
+        _now = now;
+        var stopped = false;
+        foreach (var game in Games)
+        {
+            var wasRunning = game.State == GameState.Running;
+            var running = _runner.IsGameRunning(game.Entry);
+            _tracker.Tick(game.Entry, running, now);
+            game.Update(running);
+            stopped |= wasRunning && !running;
+            if (running && !wasRunning && game == SelectedGame) Message = null;
+        }
+        if (stopped || (Games.Any(g => g.State == GameState.Running) && now - _lastSave >= SaveInterval)) Save();
+        Requery();
+    }
+
+    public void Save()
+    {
+        try
+        {
+            _store.Save(Games.Select(g => g.Entry).ToList());
+            _lastSave = _now;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Message = $"Pengaturan gagal disimpan: {e.Message}";
+        }
+    }
+
+    private bool CanPlay() => SelectedGame?.State == GameState.Ready && _now >= _launchBlockedUntil;
+
+    private void Play()
+    {
+        var game = SelectedGame!;
+        var result = _runner.Launch(game.Entry);
+        if (result == LaunchResult.Started) _launchBlockedUntil = _now + LaunchGrace;
+        Show(result, game.Entry.Mode == LaunchMode.OfficialLauncher ? "launcher resmi" : game.Name);
+    }
+
+    private void OpenLauncher() => Show(_runner.OpenLauncher(SelectedGame!.Entry), "launcher resmi");
+
+    private void Show(LaunchResult result, string what)
+    {
+        Message = result switch
+        {
+            LaunchResult.Started => $"Membuka {what}...",
+            LaunchResult.NotFound => $"File {what} tidak ditemukan. Cek lokasinya di Atur game.",
+            LaunchResult.Failed => $"Windows gagal membuka {what}.",
+            _ => null,
+        };
+        Requery();
+    }
+
+    private void AddGame()
+    {
+        if (_pickExe() is not { } exe) return;
+        var game = Games.FirstOrDefault(g => Junction.SamePath(g.ExePath, exe));
+        if (game is null)
+        {
+            var name = Path.GetFileNameWithoutExtension(exe);
+            game = new GameViewModel(new GameEntry
+            {
+                Id = Guid.NewGuid().ToString("N"), Name = name, ProcessName = name,
+                ExePath = exe, RootPath = Path.GetDirectoryName(exe)!,
+            });
+            game.Update(_runner.IsGameRunning(game.Entry));
+            Games.Add(game);
+            Save();
+        }
+        SelectedGame = game;
+    }
+
+    private void RemoveGame()
+    {
+        var game = SelectedGame!;
+        if (!_confirmRemove(game)) return;
+        var index = Games.IndexOf(game);
+        Games.Remove(game);
+        SelectedGame = Games.ElementAtOrDefault(Math.Min(index, Games.Count - 1));
+        Save();
+    }
+
+    private void Requery()
+    {
+        PlayCommand.Requery();
+        OpenLauncherCommand.Requery();
+        RemoveGameCommand.Requery();
+    }
+
+    private static GameEntry ToEntry(DetectedGame found, Func<DetectedGame, string?> chooseRoot)
+    {
+        var entry = found.Template;
+        var root = found.Roots.Count > 1 ? chooseRoot(found) : found.Roots.FirstOrDefault();
+        entry.RootPath = root ?? "";
+        entry.ExePath = root is null ? "" : Path.Combine(root, entry.ExePath);
+        return entry;
+    }
+}
