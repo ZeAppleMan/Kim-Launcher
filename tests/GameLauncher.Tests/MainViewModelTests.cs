@@ -101,10 +101,10 @@ public sealed class MainViewModelTests : IDisposable
     [Fact]
     public void FirstRun_ChoiceSkipped_IsNotFound()
     {
-        _t.File(@"E\Silver Palace\SilverPalaceClient.exe");
-        _t.File(@"H\Silver Palace\SilverPalaceClient.exe");
+        _t.File(@"E\EndField Game\Endfield.exe");
+        _t.File(@"H\EndField Game\Endfield.exe");
         _choose = _ => null;
-        Assert.Equal("Belum ketemu", Create().Games.Single(g => g.Entry.Id == "silver-palace").StatusText);
+        Assert.Equal("Belum ketemu", Create().Games.Single(g => g.Entry.Id == "endfield").StatusText);
     }
 
     [Fact]
